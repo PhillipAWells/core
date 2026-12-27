@@ -15,12 +15,15 @@
  * ArrayShuffle([1, 2, 3], () => 0.5); // deterministic with custom RNG
  * ```
  */
-export function ArrayShuffle<T>(array: readonly T[], random?: () => number): T[] {
+export function ArrayShuffle<T>(array: T[], random?: () => number, mutate?: boolean): T[];
+export function ArrayShuffle<T>(array: readonly T[], random?: () => number, mutate?: false): T[];
+export function ArrayShuffle<T>(array: readonly T[], random?: () => number, mutate?: boolean): T[] {
 	if (array === null || array === undefined) return [];
 	const rng = random ?? Math.random;
-	const result = [...array];
+	const result = mutate === true ? (array as T[]) : [...array];
 	for (let i = result.length - 1; i > 0; i--) {
-		const j = Math.floor(rng() * (i + 1));
+		// `random()` returning 1 must not reach past the end
+		const j = Math.min(Math.floor(rng() * (i + 1)), i);
 		const temp = result[i];
 		result[i] = result[j];
 		result[j] = temp;

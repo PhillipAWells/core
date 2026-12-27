@@ -14,7 +14,7 @@ import { assertCount } from '../internal/assert-count.js';
  * ArraySample([1, 2, 3], undefined, () => 0.5); // deterministic with custom RNG
  * ```
  */
-export function ArraySample<T>(array: readonly T[]): T | undefined;
+export function ArraySample<T>(array: readonly T[], random?: () => number): T | undefined;
 /**
  * Returns `n` unique random elements from an array (without replacement).
  * If `n` exceeds the array length, all elements are returned in random order.
@@ -33,20 +33,21 @@ export function ArraySample<T>(array: readonly T[]): T | undefined;
  * ```
  */
 export function ArraySample<T>(array: readonly T[], n: number, random?: () => number): T[];
-export function ArraySample<T>(array: readonly T[], n?: number, random?: () => number): T | T[] | undefined {
-	const rng = random ?? Math.random;
+export function ArraySample<T>(array: readonly T[], nOrRandom?: number | (() => number), random?: () => number): T | T[] | undefined {
+	const n = typeof nOrRandom === 'function' ? undefined : nOrRandom;
+	const rng = (typeof nOrRandom === 'function' ? nOrRandom : random) ?? Math.random;
 	if (n !== undefined) assertCount(n, 'ArraySample n');
 	if (!array || array.length === 0) {
 		return n !== undefined ? [] : undefined;
 	}
 	if (n === undefined) {
-		return array[Math.floor(rng() * array.length)];
+		return array[Math.min(Math.floor(rng() * array.length), array.length - 1)];
 	}
 	// Fisher-Yates partial shuffle for O(n) sampling
 	const copy = [...array];
 	const count = Math.min(n, copy.length);
 	for (let i = 0; i < count; i++) {
-		const j = i + Math.floor(rng() * (copy.length - i));
+		const j = Math.min(i + Math.floor(rng() * (copy.length - i)), copy.length - 1);
 		const tmp = copy[j] as T;
 		copy[j] = copy[i] as T;
 		copy[i] = tmp;

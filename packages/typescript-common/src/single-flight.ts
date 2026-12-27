@@ -25,9 +25,8 @@ export interface IKeyedInFlightCacheOptions {
  * `{ persistSuccess: true }` to instead keep a **successful** result cached indefinitely (like a
  * permanent memoization keyed by `key`), while a failed attempt still clears immediately for retry.
  *
- * Beyond `persistSuccess`, this is deliberately minimal — no TTL, no per-key cancellation. Packages
- * needing those extra semantics (e.g. consumers that need TTLs or per-key cancellation) build them on
- * top of this primitive rather than this class growing to cover every variant.
+ * Beyond `persistSuccess`, this is deliberately minimal — no TTL, no per-key cancellation. Build those
+ * on top of it where they are needed.
  *
  * @typeParam K - Key type
  * @typeParam V - Resolved value type

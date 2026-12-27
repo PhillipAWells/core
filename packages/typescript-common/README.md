@@ -49,8 +49,19 @@ Every 3.1.1 export is still there, and there are new ones. These behaviours chan
 
 - `IRetryConfig` takes a type argument for `fallback`, and `onError` receives a `TResolvedRetryConfig`, with every default applied. An option set to `undefined` uses its default.
 
+**Keys and paths**
+
+- A `/` no longer makes a key unsafe, so names such as URLs and file paths work with the path, merge, filter and flatten functions. `IsInputSafe` still rejects `/`, as in 3.x. `__proto__`, `constructor`, `prototype`, `..`, encoded and look-alike separators stay unsafe.
+- `ObjectFilter` matches own properties only, not inherited members or class getters, and a filter with an unsafe key matches nothing.
+- `ObjectSetPropertyByPath` does not write into inherited objects.
+- `FormatString` reads only the own properties of the parameters.
+- `ObjectFlatten` and `SanitizeJsonSchema` leave out unsafe keys.
+
 **Arrays**
 
+- `ArrayRange` throws for an infinite step, instead of returning `[]`.
+- A function given as a criteria value to `ArrayFilter` is a predicate, not a value to compare with.
+- `ArraySortBy` calls the key function once per item.
 - `ArrayRange` includes every step before `end`: `ArrayRange(0, 9, 4)` is `[0, 4, 8]`. An infinite range throws.
 - `ArrayIntersection` with a comparator or deep equality keeps the order and items of the first array.
 - `ArrayGroupBy` and `ArrayCountBy` work with keys such as `constructor` and `__proto__`.
@@ -59,7 +70,7 @@ Every 3.1.1 export is still there, and there are new ones. These behaviours chan
 
 - `ObjectEquals` compares maps, sets, typed arrays, array buffers and boxed primitives by content; values of different kinds (such as a `Date` and `{}`) are unequal, as are two different `WeakMap`, `WeakSet` or `Promise` instances. This also affects `ArrayDifference`, `ArrayIntersection`, `ObjectDiff` and deep filtering.
 - `ObjectFilter` compares a `Date`, `Map`, `Set` or `RegExp` filter value instead of matching any object.
-- `ObjectMerge` merges only plain objects and arrays; everything else is taken whole from the source. A plain object or array no longer merges into the other kind. This applies to the top level too: a `Date` or class instance target gives the source, and two arrays are concatenated.
+- `ObjectMerge` merges only plain objects and arrays, and at the top level a plain object into an instance of your own class, which keeps its class. Everything else is taken whole from the source. A plain object or array no longer merges into the other kind; two arrays are concatenated. The result shares no plain object or array with the target.
 - `ObjectMerge` drops dangerous keys at every depth, so plain objects and arrays taken from the source are copies, not the same references.
 - `ObjectEquals` handles cycles, compares errors by name, message and cause, and treats instances of different classes as unequal.
 - `ObjectHasCircularReference` also looks inside maps and sets.
@@ -68,8 +79,8 @@ Every 3.1.1 export is still there, and there are new ones. These behaviours chan
 - `WithRetry` passes `fn` an `AbortSignal`; 3.x passed no argument. An `fn` with an optional first parameter now receives the signal there, so wrap it: `WithRetry(() => load())`.
 - `SanitizeJsonSchema` removes `__proto__`, `constructor` and `prototype` keys, including schema properties of those names.
 - `ObjectFilterCached`, `MapObjectCached` and `Memoize` no longer share results between different functions, or between values that only look alike as JSON (`NaN` and `null`, a date and its text). The cached variants no longer throw for `bigint` values, and do not cache class instances.
-- An own `__proto__` property is kept as an ordinary property, without changing the prototype, by `MapObject`, `FilterObject`, `ObjectPick`, `ObjectFlatten`, `ObjectInvert`, `ObjectSortKeys` and `ObjectDiff`.
-- `ObjectFlatten` keeps maps, sets, regular expressions and other built-ins as values.
+- An own `__proto__` property is kept as an ordinary property, without changing the prototype, by `MapObject`, `FilterObject`, `ObjectPick`, `ObjectInvert`, `ObjectSortKeys` and `ObjectDiff`.
+- `ObjectFlatten` keeps maps, sets, regular expressions and other built-ins as values, and throws `ObjectUtilsError` for circular input.
 - `ObjectClone` accepts a plain object with an own `constructor` property and drops that property.
 - `SanitizePropertyKey` also rejects keys that are dangerous after trimming, such as `' constructor '`.
 
@@ -91,7 +102,7 @@ Every 3.1.1 export is still there, and there are new ones. These behaviours chan
 
 - A delay beyond the timer limit (2^31 - 1 ms, about 24.8 days) is waited out in full by `Sleep`, `Debounce`, `Throttle` and `WithRetry`, instead of ending almost at once. `Sleep(Infinity)` ends only when its signal aborts.
 - `JSON_DATE_SCHEMA` accepts only ISO 8601 dates in the extended format (`2024-01-15`, not `20240115`) and rejects everything else.
-- `GetErrorMessage`, `Sleep` and `Once` gained an optional parameter, so TypeScript no longer accepts them point-free where more arguments are passed, as in `errors.map(GetErrorMessage)`. Write `errors.map((error) => GetErrorMessage(error))`.
+- `GetErrorMessage`, `ObjectSortKeys`, `Sleep` and `Once` gained an optional parameter, so TypeScript no longer accepts them point-free where more arguments are passed, as in `errors.map(GetErrorMessage)`. Write `errors.map((error) => GetErrorMessage(error))`.
 - `LRUCache` evicts an `undefined` key and refreshes an `undefined` value when it is read.
 
 ## Quick Start
@@ -184,14 +195,14 @@ Functions for transforming, filtering, and querying arrays.
 | `ArrayCountBy<T, K>(array, keyFn)`                              | function        | Groups elements by key and returns a count map. Any key is safe, including `constructor` and `__proto__`. |
 | `ArrayDifference<T>(a, b, options?)`                            | function        | Returns elements in `a` that are not in `b`. Supports custom comparator, deep equality, or key function. |
 | `TArrayElement<A>`                                              | type            | Extracts the element type of an array type: `TArrayElement<string[]>` → `string`.                        |
-| `ArrayFilter<T>(array, criteria)`                       | function        | Filters by a predicate, or by a criteria object whose keys may use dot notation; an array property matches when it contains the value. |
+| `ArrayFilter<T>(array, criteria)` | function | Filters by a predicate, or by a criteria object whose keys may use dot notation. A function as a criteria value is a predicate on that property; an array property matches when it contains the value. |
 | `ArrayFlatten<T>(array, depth?)`                                | function        | Flattens a nested array to the given depth (default: all levels). |
 | `ArrayGroupBy<T, K>(array, keyFn)`                              | function        | Groups elements by a derived key, returning a `Record<K, T[]>`. Any key is safe. |
 | `ArrayIntersection<T>(a, b, options?)`                          | function        | Returns the elements of `a`, in their order, that are also in `b`. Supports comparator, deep equality, or key function. |
 | `ArrayPartition<T>(array, predicate)`                           | function        | Splits into `[passing, failing]` — a typed tuple.                                                        |
-| `ArrayRange(start, end, step?)`                                 | function        | Numbers from `start` up to, but not including, `end`. Returns `[]` if the step is 0 or points the wrong way; throws for `NaN` or an infinite range. |
-| `ArraySample<T>(array)` / `ArraySample<T>(array, n, random?)`            | function        | Returns one random element or `n` random elements without replacement.                                   |
-| `ArrayShuffle<T>(array, random?)`                               | function        | Returns a new array with elements in random order (Fisher-Yates).                                        |
+| `ArrayRange(start, end, step?)` | function | Numbers from `start` up to, but not including, `end`. Returns `[]` if the step is 0 or points the wrong way; throws for `NaN`, an infinite step or an infinite range. |
+| `ArraySample<T>(array, random?)` / `ArraySample<T>(array, n, random?)` | function | Returns one random element, or `n` random elements without repetition. |
+| `ArrayShuffle<T>(array, random?, mutate?)` | function | Fisher-Yates shuffle. Returns a new array, or shuffles `array` itself when `mutate` is `true`. |
 | `ArraySortBy<T>(array, keyFn, direction?)`                          | function        | Returns a sorted copy using a key extractor; `direction` is `'asc'` (default) or `'desc'`. |
 | `ArrayZip<T>(...arrays)`                                        | function        | Zips multiple arrays into an array of tuples.                                                            |
 | `Unique<T>(array)`                                              | function        | Removes duplicate elements using strict equality.                                                        |
@@ -278,7 +289,7 @@ Utilities for cloning, diffing, picking, merging, hashing, and filtering plain o
 
 | Symbol                                                 | Kind      | Description                                                                                           |
 | ------------------------------------------------------ | --------- | ----------------------------------------------------------------------------------------------------- |
-| `CreateCircularReferenceDetector()`                    | function  | Returns a detector object that records visited objects. |
+| `CreateCircularReferenceDetector()`                    | function  | Returns a detector with `markVisited`, `isVisited`, `unmarkVisited` and `clear`. |
 | `CreateJsonCircularReplacer(placeholder?)`                         | function  | Returns a `JSON.stringify` replacer that replaces circular references with `'[Circular]'`.            |
 | `FilterDangerousKeys<T>(obj)`                          | function  | Removes keys that could enable prototype pollution (`__proto__`, `constructor`, `prototype`).         |
 | `FilterObject<T>(obj, predicate)`                      | function  | Returns a `Partial<T>` containing only the properties for which `predicate` returns `true`.           |
@@ -291,18 +302,22 @@ Utilities for cloning, diffing, picking, merging, hashing, and filtering plain o
 | `ObjectEquals(a, b)`                                   | function  | Deep equality by kind, including dates, regular expressions, maps, sets, typed arrays, array buffers and errors. Handles cycles; different classes are unequal. |
 | `ObjectFilter<T>(object, filter, options?)`            | function  | Returns `true` if `object` matches all key/value pairs in `filter`.                                   |
 | `ObjectFilterCached<T>(options?)`                      | function  | Returns a filter function that caches results by the content of the filter and object; functions are told apart by identity. Cycles, class instances and accessors are not cached. |
-| `ObjectFlatten(obj, separator?)`                       | function  | Flattens a nested object to dot-notation keys.                                                        |
+| `ObjectFlatten(obj, separator?, options?)` | function | Flattens a nested object to dot-notation keys, leaving out unsafe keys. `maxDepth` limits the levels; `onCollision: 'throw'` rejects two paths with the same key. Circular input throws `ObjectUtilsError` (`CIRCULAR_REFERENCE`). |
+| `IObjectFlattenOptions` | interface | `{ maxDepth?: number; onCollision?: 'overwrite' \| 'throw' }` |
 | `ObjectFromKeyValuePairs<T>(entries)`                  | function  | Constructs a `Record<string, T>` from `[key, value]` pairs.                                           |
 | `ObjectGetPropertyByPath<T>(obj, path, defaultValue?)` | function  | Reads a nested property by dot-notation path. Returns `defaultValue` (or `undefined`) on missing.     |
 | `ObjectHash(obj, hashFunction?)`                       | function  | Returns a 16-character hash of `JSON.stringify(obj)`, so it depends on key order. Not cryptographic. |
 | `ObjectHasCircularReference(obj)`                      | function  | Returns `true` if `obj` contains at least one circular reference.                                     |
 | `ObjectInvert<T>(obj)`                                 | function  | Swaps keys and values, returning a new object.                                                        |
 | `MapObjectCached<T>(options?)`                         | function  | Returns a map function that caches results by object content and by `mapperKey`, or by the mapper function itself if no key is given. |
-| `ObjectMerge<T>(target, source)`                       | function  | Returns a new object merging `source` into `target`: plain objects recurse, arrays concatenate, and every other value, including dates, maps, sets and class instances, is taken whole from `source`. |
+| `ObjectMerge<T>(target, source)` | function | Returns a new object merging `source` into `target`: plain objects recurse and arrays concatenate; every other value is taken whole from `source`. An instance of your own class as `target` keeps its class when `source` is a plain object (private `#` fields cannot be copied). |
 | `ObjectOmit<T, K>(obj, keys)`                          | function  | Returns a copy of `obj` with the specified keys removed.                                              |
 | `ObjectPick<T, K>(obj, keys)`                          | function  | Returns a new object containing only the specified keys.                                              |
-| `ObjectSetPropertyByPath<T>(obj, path, value)`         | function  | Sets a nested property by dot-notation path, creating intermediate objects as needed.                 |
-| `ObjectSortKeys<T>(object)`                            | function  | Returns a copy of `object` with keys sorted alphabetically.                                           |
+| `ObjectSetPropertyByPath<T>(obj, path, value)`         | function  | Sets a nested property by dot-notation path, creating intermediate objects as needed. Never throws: unsafe paths and properties that cannot be written are left alone.                 |
+| `ObjectSortKeys<T>(object, options?)` | function | Returns a copy of `object` with keys sorted; `numeric: true` sorts keys that start with a number by that number, ahead of the others. Symbol keys are kept. |
+| `IObjectSortKeysOptions` | interface | `{ numeric?: boolean }` |
+| `StableStringify(value, options?)` | function | JSON text with object keys sorted, so equal content gives equal text. Cycles, also through `toJSON`, become `circularPlaceholder` (`'[Circular]'`). Returns `undefined` and throws for `BigInt` where `JSON.stringify` would. |
+| `IStableStringifyOptions` | interface | `{ circularPlaceholder?: string }` |
 | `ObjectToKeyValuePairs<T>(obj)`                        | function  | Converts a `Record<string, T>` to `[key, value]` pairs.                                               |
 | `SanitizePropertyKey(key)`                             | function  | Returns the trimmed key, or `undefined` if the key is dangerous before or after trimming. |
 | `TransformObject<TInput, TOutput>(obj, transformer)`   | function  | Applies a transformation function to an object, returning a new object.                               |
@@ -311,7 +326,7 @@ Utilities for cloning, diffing, picking, merging, hashing, and filtering plain o
 | `IObjectFilterOptions`                                 | interface | Options for `ObjectFilter`: `useDeepEqual`, `caseInsensitiveStrings`, `validatePaths`.                                               |
 | `ICachedObjectFilterOptions`                           | interface | Options for `ObjectFilterCached`: `maxCacheSize`, plus the `IObjectFilterOptions` fields (`useDeepEqual`, `caseInsensitiveStrings`, `validatePaths`).                                                 |
 | `ICachedObjectMapOptions`                              | interface | Options for `MapObjectCached`: `maxCacheSize`.                                                    |
-| `ICircularReferenceDetector`                           | interface | Exposes `markVisited(obj)`, `isVisited(obj)`, and `clear()` for circular-reference tracking.                          |
+| `ICircularReferenceDetector`                           | interface | Exposes `markVisited(obj)`, `isVisited(obj)`, `unmarkVisited(obj)` and `clear()` for circular-reference tracking.                          |
 | `TPropertyMapper<T, K>`                                | type      | `(key: K, value: T[K]) => unknown`                                                                     |
 | `TPropertyFilter<T, K>`                                | type      | `(key: K, value: T[K]) => boolean`                                                                     |
 | `DEFAULT_CACHED_OBJECT_MAX_SIZE`                       | const     | Default `maxCacheSize` (1000) used by `ObjectFilterCached` and `MapObjectCached` when not overridden.  |

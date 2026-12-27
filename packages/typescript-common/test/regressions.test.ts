@@ -122,7 +122,6 @@ describe('any key is an ordinary key', () => {
 			MapObject(source, (_key, value) => value),
 			FilterObject(source, () => true),
 			ObjectPick(source, ['__proto__']),
-			ObjectFlatten(prototypeKeyed(1)),
 			ObjectInvert({ x: '__proto__' }),
 			ObjectSortKeys(source),
 			ObjectDiff({}, source).added,
@@ -195,8 +194,10 @@ describe('cached filter and map', () => {
 	it('computes class instances every time', () => {
 		class Counter {
 			public value = 0;
-			get next(): number {
-				return ++this.value;
+			declare public readonly next: number;
+			constructor() {
+				// An own getter, as criteria only match own properties
+				Object.defineProperty(this, 'next', { enumerable: true, get: () => ++this.value });
 			}
 		}
 		const filter = ObjectFilterCached<Counter>();

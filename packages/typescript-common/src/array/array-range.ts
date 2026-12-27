@@ -19,6 +19,9 @@ export function ArrayRange(start: number, end: number, step: number = 1): number
 	if (Number.isNaN(start) || Number.isNaN(end) || Number.isNaN(step)) {
 		throw new Error(`ArrayRange arguments must be numbers, received ${String(start)}, ${String(end)}, ${String(step)}`);
 	}
+	if (step === Infinity || step === -Infinity) {
+		throw new Error('ArrayRange step must be finite');
+	}
 	if (step === 0) return [];
 	if (step > 0 && start >= end) return [];
 	if (step < 0 && start <= end) return [];

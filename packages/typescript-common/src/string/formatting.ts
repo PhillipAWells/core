@@ -70,7 +70,7 @@ export function FormatString(template: string, params: TFormatParams | TFormatAr
 			}
 			return template.replace(KEY_PLACEHOLDER_REGEX, (match, key) => {
 				// Members inherited from Object.prototype (such as `constructor`) are not parameters.
-				const value = Object.prototype.hasOwnProperty.call(params, key) || !(key in Object.prototype) ? params[key] : undefined;
+				const value = Object.prototype.hasOwnProperty.call(params, key) ? params[key] : undefined;
 				return value !== undefined && value !== null ? String(value) : match;
 			});
 		}

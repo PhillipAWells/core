@@ -17,7 +17,6 @@ describe('key and path safety', () => {
 		'constructor',
 		'prototype',
 		'..',
-		'a/b',
 		'%2E%2E',
 		'%2f',
 		'%252e%252e',

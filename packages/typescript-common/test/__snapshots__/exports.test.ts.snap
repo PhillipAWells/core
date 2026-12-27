@@ -104,6 +104,7 @@ exports[`package entry point > exposes exactly the recorded runtime exports 1`] 
   "Sleep",
   "Slugify",
   "SnakeCase",
+  "StableStringify",
   "Stopwatch",
   "StopwatchEntry",
   "StopwatchError",

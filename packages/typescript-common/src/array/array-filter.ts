@@ -6,11 +6,21 @@ import type { TPredicate } from './types.js';
  * @param filterValue - The filter criteria
  * @returns true if matches, false otherwise
  */
+function isFilterPredicate(value: unknown): value is (itemValue: unknown) => unknown {
+	return typeof value === 'function';
+}
+
 function matchesValue(value: unknown, filterValue: unknown): boolean {
+	// A function is a predicate on the value itself
+	if (isFilterPredicate(filterValue)) {
+		return Boolean(filterValue(value));
+	}
+
 	// If value is an array, check if it contains the filter value
 	if (Array.isArray(value)) {
 		return value.includes(filterValue);
 	}
+
 	// Direct equality check
 	return value === filterValue;
 }

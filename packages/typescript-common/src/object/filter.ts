@@ -1,6 +1,6 @@
 import { defineValue } from '../internal/define-value.js';
 import { ObjectEquals } from './equals.js';
-import { IsPropertyPathSafe } from './security-utils.js';
+import { IsPropertyKeySafe, IsPropertyPathSafe } from './security-utils.js';
 import { ObjectGetPropertyByPath } from './property-paths.js';
 import { StringEquals } from '../string/comparison.js';
 import type { IObjectFilterOptions, TPropertyFilter } from './types.js';
@@ -10,6 +10,9 @@ import type { IObjectFilterOptions, TPropertyFilter } from './types.js';
  * @param v - The value to check
  * @returns True if the value is a function that can be used as a filter predicate
  */
+/** Object and filter pairs on the current path. */
+type TFilterPath = Map<object, Set<object>>;
+
 function isFilterPredicate(v: unknown): v is (value: unknown) => boolean {
 	return typeof v === 'function';
 }
@@ -23,7 +26,13 @@ function isFilterPredicate(v: unknown): v is (value: unknown) => boolean {
  * @param useDeepEqual - Whether to use deep equality for nested objects
  * @returns True if the values match according to filter comparison rules
  */
-function compareValuesForFilter(objValue: unknown, filterValue: unknown, caseInsensitiveStrings = false, useDeepEqual = false): boolean {
+function compareValuesForFilter(
+	objValue: unknown,
+	filterValue: unknown,
+	caseInsensitiveStrings = false,
+	useDeepEqual = false,
+	path: TFilterPath = new Map(),
+): boolean {
 	// Handle function as predicate
 	if (isFilterPredicate(filterValue)) {
 		return filterValue(objValue);
@@ -38,9 +47,14 @@ function compareValuesForFilter(objValue: unknown, filterValue: unknown, caseIns
 	}
 	// Handle array cases: if objValue is an array, use array comparison logic
 	if (Array.isArray(objValue)) {
-		return objectHandleArrayComparison(objValue, filterValue, caseInsensitiveStrings, useDeepEqual);
+		return objectHandleArrayComparison(objValue, filterValue, caseInsensitiveStrings, useDeepEqual, path);
 	}
 	// For deeply nested structures, check if filter is a subset of the object
+	// Dates have no own properties: compare them by time, never as an object of criteria
+	if (objValue instanceof Date || filterValue instanceof Date) {
+		return ObjectEquals(objValue, filterValue);
+	}
+
 	if (
 		typeof objValue === 'object' &&
 		objValue !== null &&
@@ -52,7 +66,14 @@ function compareValuesForFilter(objValue: unknown, filterValue: unknown, caseIns
 		if (Object.prototype.toString.call(filterValue) !== '[object Object]') {
 			return ObjectEquals(objValue, filterValue);
 		}
-		return ObjectFilter(objValue, filterValue as Record<string, unknown>, { useDeepEqual: true, caseInsensitiveStrings });
+		// A pair already being compared further up is taken to match, which ends cycles
+		let seen = path.get(objValue);
+		if (seen === undefined) path.set(objValue, (seen = new Set()));
+		if (seen.has(filterValue)) return true;
+		seen.add(filterValue);
+		const matches = matchesFilter(objValue, filterValue as Record<string, unknown>, { useDeepEqual: true, caseInsensitiveStrings }, path);
+		seen.delete(filterValue);
+		return matches;
 	}
 	// Use deep equality if requested; otherwise use strict equality
 	if (useDeepEqual) {
@@ -76,6 +97,7 @@ function objectHandleArrayComparison(
 	filterValue: unknown,
 	caseInsensitiveStrings: boolean,
 	useDeepEqual: boolean,
+	path: TFilterPath,
 ): boolean {
 	// If filterValue is a string, check if it exists in the array
 	if (typeof filterValue === 'string') {
@@ -95,11 +117,11 @@ function objectHandleArrayComparison(
 		// For object arrays or when deep equality is enabled, fall back to nested loop comparison
 		// (reference equality for objects, deep equality if requested)
 		return filterValue.every((item) =>
-			objValue.some((objItem) => compareValuesForFilter(objItem, item, caseInsensitiveStrings, useDeepEqual)),
+			objValue.some((objItem) => compareValuesForFilter(objItem, item, caseInsensitiveStrings, useDeepEqual, path)),
 		);
 	}
 	// For non-string, non-array filter values, check direct inclusion
-	return objValue.some((item) => compareValuesForFilter(item, filterValue, caseInsensitiveStrings, useDeepEqual));
+	return objValue.some((item) => compareValuesForFilter(item, filterValue, caseInsensitiveStrings, useDeepEqual, path));
 }
 /**
  * Filters an object based on a provided filter using flexible matching criteria.
@@ -167,6 +189,10 @@ function objectHandleArrayComparison(
  * ```
  */
 export function ObjectFilter<T>(object: T, filter: Record<string, unknown>, options: IObjectFilterOptions = {}): boolean {
+	return matchesFilter(object, filter, options, new Map());
+}
+
+function matchesFilter(object: unknown, filter: Record<string, unknown>, options: IObjectFilterOptions, path: TFilterPath): boolean {
 	// Default options
 	const { useDeepEqual = false, caseInsensitiveStrings = false, validatePaths = false } = options;
 	for (const key of Object.keys(filter)) {
@@ -181,17 +207,17 @@ export function ObjectFilter<T>(object: T, filter: Record<string, unknown>, opti
 			}
 			// Compare the values using the consolidated function
 			const filterValue = filter[key];
-			if (!compareValuesForFilter(objValue, filterValue, caseInsensitiveStrings, useDeepEqual)) {
+			if (!compareValuesForFilter(objValue, filterValue, caseInsensitiveStrings, useDeepEqual, path)) {
 				return false;
 			}
 		} else {
 			// Direct property comparison
 			const objValue: unknown = (object as Record<string, unknown>)[key];
 			const filterValue = filter[key];
-			if (!(key in (object as object))) {
+			if (!IsPropertyKeySafe(key) || !Object.prototype.hasOwnProperty.call(object, key)) {
 				return false;
 			}
-			if (!compareValuesForFilter(objValue, filterValue, caseInsensitiveStrings, useDeepEqual)) {
+			if (!compareValuesForFilter(objValue, filterValue, caseInsensitiveStrings, useDeepEqual, path)) {
 				return false;
 			}
 		}

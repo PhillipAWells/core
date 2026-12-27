@@ -41,7 +41,6 @@ const DANGEROUS_PROPERTY_NAMES = new Set(['__proto__', 'constructor', 'prototype
  */
 const PATH_TRAVERSAL_PATTERNS = [
 	/\.\./, // ASCII parent directory (..)
-	/\//, // ASCII solidus (forward slash)
 	/%2e%2e/i, // URL encoded ..
 	/%2f/i, // URL encoded solidus
 	/%252e%252e/i, // Double URL encoded ..
@@ -208,6 +207,9 @@ export interface ICircularReferenceDetector {
 	 * @returns True if object was already marked as visited
 	 */
 	isVisited(obj: object): boolean;
+
+	/** Forgets an object, for tracking only the current path of a traversal. */
+	unmarkVisited(obj: object): void;
 	/**
 	 * Clears all visited object entries, resetting the detector
 	 */
@@ -273,12 +275,18 @@ export function CreateCircularReferenceDetector(): ICircularReferenceDetector {
 		/**
 		 * Clears the visited objects set
 		 */
+		unmarkVisited(obj: object) {
+			visited.delete(obj);
+		},
 		clear() {
 			// WeakSet doesn't have a clear method, so we create a new one
 			visited = new WeakSet();
 		},
 	};
 }
+/** Free text is held to more than a key is: a forward slash is rejected too. */
+const UNSAFE_INPUT_PATTERNS = [...PATH_TRAVERSAL_PATTERNS, /\//];
+
 /** Default maximum input length for security validation */
 const DEFAULT_MAX_INPUT_LENGTH = 10000;
 /**
@@ -286,11 +294,11 @@ const DEFAULT_MAX_INPUT_LENGTH = 10000;
  *
  * Checks for:
  * - String length exceeding `maxLength` (default: 10,000 chars) to prevent DoS
- * - Path traversal patterns: `..`, encoded variants, null bytes, unicode attacks
+ * - Path traversal patterns: `/`, `..`, encoded variants, null bytes, unicode attacks
  * - Null/undefined are considered safe (falsy validation only)
  *
- * Designed primarily for property path validation in `ObjectSetPropertyByPath` and
- * related functions. Not a general-purpose string validator.
+ * Stricter than {@link IsPropertyKeySafe}, which allows `/` in a property name. Not a general-purpose
+ * string validator.
  *
  * @param input - Input to validate (typically a property path or key string)
  * @param maxLength - Maximum allowed string length in characters (default: 10,000)
@@ -318,7 +326,7 @@ export function IsInputSafe(input: unknown, maxLength: number = DEFAULT_MAX_INPU
 	}
 	// Check for dangerous string patterns
 	if (typeof input === 'string') {
-		for (const pattern of PATH_TRAVERSAL_PATTERNS) {
+		for (const pattern of UNSAFE_INPUT_PATTERNS) {
 			if (pattern.test(input)) {
 				return false;
 			}

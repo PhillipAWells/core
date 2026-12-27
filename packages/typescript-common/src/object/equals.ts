@@ -133,6 +133,9 @@ function equals(a: unknown, b: unknown, state: IComparison): boolean {
 		return Object.is(a.valueOf(), (b as typeof a).valueOf());
 	}
 	// The contents of these cannot be inspected
+	if (a instanceof BigInt || a instanceof Symbol) {
+		return a.valueOf() === (b as typeof a).valueOf();
+	}
 	if (a instanceof WeakMap || a instanceof WeakSet || a instanceof Promise) return false;
 	// Handle RegExp objects
 	if (a instanceof RegExp && b instanceof RegExp) {
