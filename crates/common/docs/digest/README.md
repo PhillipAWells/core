@@ -10,7 +10,7 @@ SHA-1 is not provided. The types do not wipe their state on drop, because the cr
 
 ```toml
 [dependencies]
-pawells-common = { git = "https://github.com/PhillipAWells/common", tag = "v4.0.0", features = ["digest"] }
+pawells-common = { git = "https://github.com/PhillipAWells/foundation", tag = "v4.0.0", features = ["digest"] }
 ```
 
 ```rust

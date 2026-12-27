@@ -1,4 +1,4 @@
-# common
+# foundation
 
 <!-- >>> baseline -->
 ## Shared rules
@@ -28,7 +28,7 @@
 
 ## Project
 
-Shared building blocks. The Rust crate `pawells-common` is in `crates/common`; a TypeScript package will go in `packages/`.
+Foundational Rust crates and npm packages. The Rust crate `pawells-common` is in `crates/common`; put the planned npm package in `packages/typescript-common`.
 
 - This repository is public. Never add private information, private repository names, email addresses or machine-specific paths.
 - Check: `sh scripts/check.sh` (project checks in `scripts/check.project.sh`)
