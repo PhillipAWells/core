@@ -10,7 +10,8 @@ Contract: `SPEC.md`. Files: `src/uri/error.rs`, `host.rs`, `web.rs`, `policy.rs`
 - `secure_uri` has no plaintext exemption and checks in this order: parse, scheme, plaintext, private host.
 - Keep `classify_domain` re-parsing opaque hosts with `Host::parse`. Widen `is_plain_dns_name` only together with the test that compares it with the full parse.
 - Do not use unstable `std::net` predicates (`is_shared`, `is_benchmarking`, `is_reserved`, IPv6 `is_documentation`).
-- Do not decode Teredo, or NAT64 local-use layouts other than `/96`.
+- Do not decode Teredo or the NAT64 local-use prefix `64:ff9b:1::/48`, which is `Reserved`.
+- Keep the class table equal to the TypeScript package's: change both together, with `testdata/vectors/private-hosts.json`.
 - Never put the input URI or its userinfo into a `UriError`.
 - Parse only through `parse`, which enforces `MAX_URI_LENGTH`.
 - Remove exactly one trailing colon from policy entries (`without_colon`).

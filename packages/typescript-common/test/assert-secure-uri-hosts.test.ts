@@ -58,3 +58,86 @@ describe('the localhost exemption', () => {
 		expect(AssertSecureUri.wsUri('ws://127.1/', options).hostname).toBe('127.0.0.1');
 	});
 });
+
+describe('input that cannot be classified', () => {
+	it.each(['', '::1', '127.0.0.1:8080', 'user:hunter2@10.0.0.1', '[::1', 'hunter2 x'])('gives no hostname back for %j', (host) => {
+		expect(AssertSecureUri.classifyPrivateHost(host)).toEqual({ hostname: '', kind: 'unclassifiable' });
+	});
+
+	const messageFor = (uri: string): string => {
+		try {
+			AssertSecureUri.uri(uri, {
+				allowedSchemes: ['mailto', 'nats'],
+				blockPrivateHosts: true,
+				onInvalidUri: fail,
+				onPrivateHost: (message, details) => fail(`${details.kind}|${details.hostname}|${message}`),
+			});
+		} catch (error) {
+			return (error as Error).message;
+		}
+		return 'accepted';
+	};
+
+	it('blocks a URI without a host', () => {
+		expect(messageFor('mailto:ops@10.0.0.1')).toBe(
+			'unclassifiable||URI has no host to check, so it is blocked to prevent server-side request forgery.',
+		);
+	});
+
+	it('blocks a host that cannot be classified, without repeating it', () => {
+		expect(messageFor('nats://127.0.0.1%00')).toBe(
+			'unclassifiable||URI host cannot be classified, so it is blocked to prevent server-side request forgery.',
+		);
+	});
+});
+
+describe('the URI length limit', () => {
+	// Accepts nothing and returns nothing: each callback must throw, so this shows the guard
+	const silent = (() => undefined) as unknown as (message: string) => never;
+	const long = `https://example.com/${'a'.repeat(8192)}`;
+
+	it.each([
+		['httpUri', () => AssertSecureUri.httpUri(long, { onInvalidUri: silent, onInsecure: fail })],
+		['wsUri', () => AssertSecureUri.wsUri(long, { onInvalidUri: silent, onInsecure: fail })],
+		['uri', () => AssertSecureUri.uri(long, { onInvalidUri: silent })],
+	])('holds in %s even if the callback returns', (_name, call) => {
+		expect(call).toThrow('did not throw');
+	});
+
+	it('counts bytes of UTF-8, not characters', () => {
+		// 2,000 astral characters are 8,000 bytes; 2,048 are 8,192 before the prefix
+		expect(check(`http://example.com/${'\u{1f600}'.repeat(2000)}`)).toBeInstanceOf(URL);
+		expect(() => check(`http://example.com/${'\u{1f600}'.repeat(2048)}`)).toThrow('longer than 8192 bytes');
+		expect(() => check(`http://example.com/${'\u20ac'.repeat(2730)}`)).toThrow('longer than 8192 bytes');
+	});
+});
+
+describe('input that is not a string, from an untyped caller', () => {
+	const invalid = (message: string): never => {
+		throw new Error(`invalid: ${message}`);
+	};
+	const entries: [string, (input: unknown) => URL][] = [
+		['httpUri', (input) => AssertSecureUri.httpUri(input as string, { onInvalidUri: invalid, onInsecure: fail })],
+		['wsUri', (input) => AssertSecureUri.wsUri(input as string, { onInvalidUri: invalid, onInsecure: fail })],
+		['uri', (input) => AssertSecureUri.uri(input as string, { allowedSchemes: ['https', 'wss'], onInvalidUri: invalid })],
+	];
+
+	describe.each(entries)('%s', (name, call) => {
+		const base = name === 'wsUri' ? 'wss://example.com/' : 'https://example.com/';
+
+		it.each([undefined, null, Object.create(null) as unknown])('reports %j through onInvalidUri', (input) => {
+			expect(() => call(input)).toThrow('invalid: ');
+		});
+
+		it('takes a URL, within the length limit', () => {
+			expect(call(new URL(base)).href).toBe(base);
+			expect(() => call(new URL(base + 'a'.repeat(8192)))).toThrow('longer than 8192 bytes');
+		});
+	});
+});
+
+describe('a zone identifier', () => {
+	it('is left out of the hostname', () => {
+		expect(AssertSecureUri.classifyPrivateHost('[fe80::1%hunter2]')).toEqual({ hostname: '[fe80::1]', kind: 'link-local' });
+	});
+});

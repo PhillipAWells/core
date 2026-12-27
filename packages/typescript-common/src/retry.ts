@@ -32,7 +32,7 @@ export interface IRetryConfig<T = never> {
 	maxDelay?: number;
 
 	/**
-	 * Backoff multiplier for exponential backoff
+	 * Backoff multiplier for exponential backoff, at least 1; the linear curve ignores it
 	 * @default 2
 	 */
 	backoffMultiplier?: number;
@@ -50,7 +50,7 @@ export interface IRetryConfig<T = never> {
 	backoffStrategy?: 'exponential' | 'linear';
 
 	/**
-	 * Jitter magnitude as a fraction of the computed backoff delay (e.g. `0.2` for ±20%). Set to
+	 * Jitter magnitude from 0 to 1 as a fraction of the computed backoff delay (e.g. `0.2` for ±20%). Set to
 	 * `0` to disable jitter and use the exact computed (capped) delay every time.
 	 * @default 0.2
 	 */
@@ -251,7 +251,8 @@ async function RunAttempt<T>(
  * @throws Any error from `fn` immediately (the raw thrown value, not normalized), without retrying, when `onError` returns `false`
  * @throws Any error thrown or rejected by `onError` itself
  * @throws The reason of `config.signal` once it aborts
- * @throws `Error` when `maxRetries`, a delay or `timeoutMs` is negative or `NaN` (no attempt runs)
+ * @throws `Error` when `maxRetries`, a delay or `timeoutMs` is negative or `NaN`, `jitterFactor` is not
+ * from 0 to 1, or the multiplier of an exponential curve is below 1 (no attempt runs)
  *
  * @example
  * ```typescript

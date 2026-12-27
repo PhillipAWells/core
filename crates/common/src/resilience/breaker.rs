@@ -291,9 +291,9 @@ struct Admitted {
 /// - **Open**: requests are rejected until `reset_timeout` has elapsed since the circuit
 ///   opened, after which it is half-open. Failures recorded while open are ignored.
 /// - **Half-open**: requests are allowed; `success_threshold` successes close the circuit, any
-///   failure reopens it and restarts the timeout. Concurrent probes through
-///   [`call`](Self::call)/[`call_async`](Self::call_async) are unlimited unless
-///   [`CircuitBreakerConfig::max_half_open_probes`] is set.
+///   failure reopens it and restarts the timeout. One probe at a time runs through
+///   [`call`](Self::call)/[`call_async`](Self::call_async) by default;
+///   [`CircuitBreakerConfig::max_half_open_probes`] changes the limit, and only `None` removes it.
 ///
 /// The breaker is `Send + Sync`; share it behind an `Arc`.
 ///

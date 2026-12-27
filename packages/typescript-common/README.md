@@ -81,9 +81,32 @@ Every 3.1.1 export is still there, and there are many new ones. These behaviours
 - Case-insensitive `StringEquals` compares non-strings as they are instead of throwing a `TypeError`.
 - `FormatString` reads only the own properties of the parameters, so placeholders such as `{constructor}` stay unless the parameters define them.
 
+**Slugs and case conversion**
+
+> **Warning:** slugs, keys and other identifiers that you stored or published with 3.x may no longer match what 4.x produces from the same input. Before upgrading, check the places that look values up by a converted string, and migrate the stored values or keep them as they are instead of converting again.
+
+| Call | 3.x | 4.x |
+| ---- | --- | --- |
+| `CamelCase('HELLO_WORLD')` | `hELLOWORLD` | `helloWorld` |
+| `CamelCase('user ID')` | `userID` | `userId` |
+| `PascalCase('HTTPServer')` | `HTTPServer` | `HttpServer` |
+| `KebabCase('HTTPServer')` | `httpserver` | `http-server` |
+| `KebabCase('user.name')` | `user.name` | `user-name` |
+| `KebabCase("don't")` | `don't` | `don-t` |
+| `SnakeCase('_private')` | `_private` | `private` |
+| `SnakeCase('version2Beta')` | `version2beta` | `version2_beta` |
+| `ScreamingSnakeCase('hello, world')` | `HELLO,_WORLD` | `HELLO_WORLD` |
+| `Slugify('Café Münster')` | `caf-mnster` | `cafe-munster` |
+| `Slugify('Straße in Łódź')` | `strae-in-d` | `strasse-in-lodz` |
+
+- `CamelCase`, `PascalCase`, `KebabCase`, `SnakeCase` and `ScreamingSnakeCase` find words the way the Rust `heck` crate does: punctuation and symbols separate words and are dropped, including leading and trailing ones, and acronyms and digits have their own boundaries (see [String](#string)).
+- `Slugify` treats every dash and the fraction slash as a word separator (`x—y` gave `xy` and now gives `x-y`).
+- `Slugify` keeps the base letter of an accented character instead of removing the character, spells out `ß`, `æ`, `ø` and other Latin letters that do not decompose, and converts compatibility characters such as ligatures and full-width forms to plain ones.
+
 **Retry**
 
 - `WithRetry` never waits longer than `maxDelay`, jitter included.
+- `WithRetry` rejects a `backoffMultiplier` below 1 on the exponential curve.
 - `WithRetry` passes `fn` an `AbortSignal`; 3.x passed no argument. An `fn` with an optional first parameter now receives the signal there, so wrap it: `WithRetry(() => load())`.
 - `IRetryConfig` takes a type argument for `fallback`, and `onError` receives a `TResolvedRetryConfig`, with every default applied. An option set to `undefined` uses its default.
 
@@ -340,6 +363,15 @@ Utilities for cloning, diffing, picking, merging, hashing, and filtering plain o
 
 Case conversion, formatting, transformation, validation, and comparison utilities.
 
+The five case conversions find words the same way, with the boundaries of the Rust `heck` crate:
+
+- Anything but an alphabetic character (which includes circled letters), digit or combining mark separates words and is dropped.
+- A word ends before a capital that follows a lower-case letter (`fooBar`), and the last capital of a run starts the next word when a lower-case letter follows it (`HTTPServer` is `HTTP`, `Server`).
+- Digits stay with the word before them (`version2Beta` is `version2`, `Beta`; `version2beta` is one word).
+- Unlike `heck`, a combining mark stays with its letter, so decomposed text splits like composed text.
+
+`Slugify` decomposes its input (`String.prototype.normalize('NFKD')`, which the engine must provide) and removes combining marks, so `Café Münster` gives `cafe-munster`. Dashes of every kind and the fraction slash separate words (`x—y` gives `x-y`, `½ price` gives `1-2-price`). Latin letters that do not decompose are spelled out, in either case: `ß` as `ss`, `æ` as `ae`, `œ` as `oe`, `ø` as `o`, `đ` and `ð` as `d`, `ł` as `l`, `þ` as `th`, `ħ` as `h` and `ı` as `i`. No locale rules apply (`ü` gives `u`). Nothing else is transliterated: other letters, including all non-Latin scripts, are removed, so text in another script alone gives an empty slug.
+
 | Symbol                                      | Kind     | Description                                                                                     |
 | ------------------------------------------- | -------- | ----------------------------------------------------------------------------------------------- |
 | `CamelCase(value)`                          | function | Converts a string to camelCase.                                                                 |
@@ -357,7 +389,7 @@ Case conversion, formatting, transformation, validation, and comparison utilitie
 | `Pluralize(word, count, plural?)`           | function | Returns the singular or plural form of a word based on `count`.                                 |
 | `ReverseString(input)`                      | function | Reverses the characters in a string.                                                            |
 | `ScreamingSnakeCase(value)`                 | function | Converts a string to SCREAMING_SNAKE_CASE.                                                      |
-| `Slugify(input, separator?)` | function | A lower-case slug of the ASCII letters and digits of `input`, with words joined by `separator` (default `-`). |
+| `Slugify(input, separator?)` | function | A lower-case slug of the ASCII letters and digits of `input`, with words joined by `separator` (default `-`). Accented letters keep their base letter. |
 | `LineSplitter` | class | Splits chunked text into lines: `Push(chunk)` returns the completed lines, `Flush()` the rest. Longer lines than `maxLineLength` (default 8192) are truncated and flagged. |
 | `ILineSplitterOptions` | interface | `{ maxLineLength?: number }` |
 | `ISplitLine` | interface | `{ text: string; truncated: boolean }` |
@@ -412,12 +444,14 @@ Value-objects and classes for measuring and formatting durations.
 | `AssertSecureUri.httpUri(uri, options)` | function | Requires `https:`, or `http:` for localhost. |
 | `AssertSecureUri.wsUri(uri, options)` | function | Requires `wss:`, or `ws:` for localhost. |
 | `AssertSecureUri.uri(uri, options)` | function | Allowed schemes, plaintext policy and, with `blockPrivateHosts`, refusal of non-public IP addresses and of `localhost` names. |
-| `AssertSecureUri.classifyPrivateHost(hostname)` | function | The kind of a non-public IP address or `localhost` name, or `undefined`. |
+| `AssertSecureUri.classifyPrivateHost(hostname)` | function | The kind of a non-public IP address or `localhost` name, `unclassifiable` for text that is not a host, or `undefined` for a public address or any other name. |
 | `IAssertSecureUriOptions`, `IPrivateHostDetails`, `TPrivateHostKind` | types | Types of the above. |
 | `AssertSecureUriError` | class | Thrown if a failure callback returns instead of throwing. |
 | `ASSERT_SECURE_URI_ERROR_CODES` | const | Its codes. |
 
-Failures are reported through callbacks, which must throw. `blockPrivateHosts` refuses non-public IP addresses, in any spelling: loopback, private, carrier-grade NAT (`100.64.0.0/10`), link-local, unique-local, multicast, broadcast and reserved ranges, and IPv6 forms that carry one of them (mapped, translated, NAT64, 6to4). It also refuses `localhost` and `*.localhost` (trailing dots included). Other names are never resolved, so a name that resolves to a private address is not refused: this is not a complete protection against server-side request forgery.
+Failures are reported through callbacks, which must throw. A URI longer than 8192 bytes (UTF-8) is reported through `onInvalidUri` without being parsed. `blockPrivateHosts` refuses non-public IP addresses, in any spelling: loopback, private, carrier-grade NAT (`100.64.0.0/10`), link-local, unique-local, multicast, broadcast and reserved ranges (the former IPv6 site-local `fec0::/10` counts as private), and IPv6 forms that carry one of them (mapped, translated, NAT64, 6to4). The IETF protocol block `2001::/23` is reserved too, Teredo (`2001::/32`) included, apart from the assignments in it that are globally reachable. It also refuses `localhost` and `*.localhost` (with or without a trailing dot), and it fails closed: a host that cannot be classified (among them a comma list such as `a.example,10.0.0.1`, any character in a name other than a letter, digit, hyphen or underscore, an empty label as in `a..b`, a bare `xn--` label and a zone identifier with other characters than letters, digits, `.`, `_`, `~` and `-`) and a URI without a host (`mailto:`, `urn:`, `file:///`) are refused through `onPrivateHost`, with the kind `unclassifiable` and an empty `hostname`. Other names are never resolved, so a name that resolves to a private address is not refused: this is not a complete protection against server-side request forgery.
+
+Known difference from the Rust crate `pawells-common`: some names that break IDNA rules (invalid punycode such as the label `xn--a`, some names mixing in right-to-left labels, and characters newer than the runtime's Unicode data) are refused there, but here the result depends on the `URL` of the runtime and they may be treated as public names. None of them is an address.
 
 ---
 
@@ -467,16 +501,31 @@ All schemas are built with Zod 4, imported from `zod`.
 | `TResolvedRetryConfig<T>` | type | The configuration passed to `onError`, with defaults applied. |
 | `RetryTimeoutError` | class | An attempt exceeded `timeoutMs` (code `RETRY_ATTEMPT_TIMEOUT`, `TimeoutMs`). |
 | `TRetryTimeoutErrorMetadata` | type | Metadata of `RetryTimeoutError`. |
-| `ComputeBackoffDelay(attempt, options, random?)` | function | The delay before the retry after zero-based `attempt`, with jitter, from 0 to `maxDelay`. |
-| `IBackoffOptions` | interface | `initialDelay`, `maxDelay`, `backoffMultiplier`, `backoffStrategy`, `jitterFactor` |
-| `CircuitBreaker` | class | `Execute(fn)`, `State`, `CanExecute`, `RecordSuccess()`, `RecordFailure()`, `Reset()`. Defaults: opens after 5 failures, half-opens after 30 s, closes after 1 success. Outcomes of calls that started before the circuit last opened or was reset are ignored. |
-| `ICircuitBreakerOptions` | interface | `failureThreshold`, `resetTimeoutMs`, `successThreshold` |
+| `ComputeBackoffDelay(attempt, options, random?)` | function | The delay before the retry after zero-based `attempt`, with jitter, from 0 to `maxDelay`. A `random` value that is not finite counts as 0.5, and any other is clamped to 0 to 1. |
+| `IBackoffOptions` | interface | `initialDelay`, `maxDelay`, `backoffMultiplier` (at least 1; ignored by `linear`), `backoffStrategy`, `jitterFactor` (0 to 1) |
+| `CircuitBreaker` | class | `Execute(fn, signal?)`, `State`, `CanExecute`, `RecordSuccess()`, `RecordFailure()`, `Reset()`. Defaults: opens after 5 failures, half-opens after 30 s, closes after 1 success. While half-open, `Execute` runs one probe at a time and refuses other calls as if open. A probe holds its slot until `fn` settles; aborting `signal` gives the call up without recording an outcome. Outcomes of calls that started before the circuit last opened or was reset are ignored. |
+| `ICircuitBreakerOptions` | interface | `failureThreshold`, `resetTimeoutMs`, `successThreshold` (thresholds at least 1), `maxHalfOpenProbes` (default 1; `Infinity` for no limit) |
 | `TCircuitState` | type | `'closed' \| 'open' \| 'halfOpen'` |
-| `CircuitOpenError` | class | Thrown by `Execute` while the circuit is open (code `CIRCUIT_OPEN`). |
+| `CircuitOpenError` | class | Thrown by `Execute` while the circuit is open, or half-open with every probe slot taken (code `CIRCUIT_OPEN`). |
 | `KeyedInFlightCache<K, V>` | class | Shares one pending promise per key: `Run(key, factory)`, `IsInFlight(key)`, `Delete(key)`. With `persistSuccess`, successful results stay cached. |
 | `IKeyedInFlightCacheOptions` | interface | `{ persistSuccess?: boolean }` |
 | `RunWithCompositeDeadline(config)` | function | An `AbortController` that aborts after `min(perAttemptTimeoutMs × maxAttempts + 500, maxTotalBudgetMs)`, with `cleanup()`. Pass `overallController.signal` to `WithRetry` as `signal` to enforce it. |
 | `TRunWithCompositeDeadlineConfig` | interface | `perAttemptTimeoutMs`, `maxAttempts`, `maxTotalBudgetMs` |
+
+A half-open probe holds its slot until it settles, so bound a call that may never settle. An abort of the `signal` given to `Execute` records nothing. To count a timeout as a failure, make the function itself reject:
+
+```typescript
+// Rejects with RetryTimeoutError if loadData takes longer than 2 s, which the breaker records as a failure
+await breaker.Execute(() => WithRetry(() => loadData(), { timeoutMs: 2000, maxRetries: 0 }));
+```
+
+```typescript
+// Gives the call up without recording an outcome, for example when the user cancels
+const controller = new AbortController();
+const message = breaker.Execute(() => nextMessage(), controller.signal);
+controller.abort();
+await message.catch(() => {}); // rejects with the signal's reason
+```
 
 ## Development
 

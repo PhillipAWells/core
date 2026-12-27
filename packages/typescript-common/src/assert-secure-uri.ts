@@ -37,6 +37,38 @@ export class AssertSecureUriError extends CreateCodedErrorClass(
 const LOCALHOST_HOSTNAMES = new Set(['localhost', '127.0.0.1', '[::1]']);
 
 /**
+ * The longest URI, in bytes of UTF-8, that is parsed.
+ * @internal
+ */
+const MAX_URI_BYTES = 8192;
+
+/**
+ * Whether the text of the input takes more than {@link MAX_URI_BYTES} bytes as UTF-8. Counted here,
+ * so that no `TextEncoder` is needed. Untyped callers can pass other values than a string, such as a
+ * `URL`; a value without a text is left for `URL` to refuse.
+ * @internal
+ */
+function isTooLong(input: unknown): boolean {
+	let text: string;
+	try {
+		text = typeof input === 'string' ? input : String(input);
+	} catch {
+		return false;
+	}
+	// Each UTF-16 code unit takes one to three bytes
+	if (text.length > MAX_URI_BYTES) return true;
+	if (text.length * 3 <= MAX_URI_BYTES) return false;
+	let bytes = 0;
+	for (const character of text) {
+		const code = character.codePointAt(0) as number;
+		if (code < 0x80) bytes += 1;
+		else if (code < 0x800) bytes += 2;
+		else bytes += code < 0x10000 ? 3 : 4;
+	}
+	return bytes > MAX_URI_BYTES;
+}
+
+/**
  * Determines whether a hostname is an IPv4 literal within one of the private/loopback ranges:
  * 127.0.0.0/8 (loopback), 10.0.0.0/8, 172.16.0.0/12, or 192.168.0.0/16 (RFC 1918).
  *
@@ -63,19 +95,22 @@ function isPrivateIPv4Address(hostname: string): boolean {
  * {@link AssertSecureUri.classifyPrivateHost} and passed to an `onPrivateHost` callback.
  *
  * - `loopback` — `127.0.0.0/8` or IPv6 `::1`.
- * - `private` — RFC 1918 IPv4 (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`).
+ * - `private` — RFC 1918 IPv4 (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`) or the former IPv6
+ *   site-local `fec0::/10`.
  * - `shared` — IPv4 `100.64.0.0/10` (carrier-grade NAT, also used by some cloud metadata services).
  * - `multicast` — IPv4 `224.0.0.0/4` or IPv6 `ff00::/8`.
  * - `broadcast` — IPv4 `255.255.255.255`.
  * - `reserved` — any other address that is not on the public internet: IPv4 `192.0.0.0/24` (bar the two
  *   public addresses in it), `192.0.2.0/24`, `192.88.99.0/24`, `198.18.0.0/15`, `198.51.100.0/24`,
  *   `203.0.113.0/24` and `240.0.0.0/4`; IPv6 addresses outside `2000::/3` that are not listed here,
- *   and `2001:db8::/32`, `2001:2::/48` and `3fff::/20`.
+ *   and `2001:db8::/32`, `3fff::/20` and `2001::/23` (Teredo included, bar the assignments in it that
+ *   are globally reachable).
  * - `link-local` — IPv4 `169.254.0.0/16` (includes the cloud metadata address `169.254.169.254`) or IPv6 `fe80::/10`.
  * - `unique-local` — IPv6 `fc00::/7`.
  * - `unspecified` — IPv4 `0.0.0.0/8` or IPv6 `::` (routes to the local host on most platforms).
- * - `unclassifiable` — a bracketed IPv6 literal that could not be parsed; reported so callers fail
- *   closed rather than letting an address they cannot classify bypass the check.
+ * - `unclassifiable` — text that is not a host (a malformed address, an unbracketed IPv6 address, a
+ *   host with a port, a comma list, a name with an empty label), or a URI without a host; reported so callers fail closed rather than letting
+ *   what they cannot classify bypass the check.
  */
 export type TPrivateHostKind =
 	| 'loopback'
@@ -94,7 +129,11 @@ export type TPrivateHostKind =
  * private, loopback, link-local, or otherwise non-public.
  */
 export interface IPrivateHostDetails {
-	/** The hostname exactly as supplied (IPv6 literals keep their brackets, as `URL.hostname` reports them). */
+	/**
+	 * The hostname as supplied (IPv6 literals keep their brackets, as `URL.hostname` reports
+	 * them), but without the zone identifier of an IPv6 literal. Empty when `kind` is `unclassifiable`: such text may hold credentials, so it is not
+	 * passed on.
+	 */
 	readonly hostname: string;
 	/** Which non-public category the host literal falls into. */
 	readonly kind: TPrivateHostKind;
@@ -151,10 +190,7 @@ function parseIPv4Octets(text: string): number[] | undefined {
  * Implemented here rather than with `node:net`, so that it runs outside Node.js.
  * @internal
  */
-function expandIPv6Groups(literal: string): number[] | undefined {
-	// Drop a zone identifier (`fe80::1%eth0`) — it does not affect the address range.
-	const zoneIndex = literal.indexOf('%');
-	const address = zoneIndex === -1 ? literal : literal.slice(0, zoneIndex);
+function expandIPv6Groups(address: string): number[] | undefined {
 	if (address.length === 0 || !/^[0-9a-fA-F:.]+$/.test(address)) return undefined;
 
 	const doubleColonIndex = address.indexOf('::');
@@ -177,7 +213,8 @@ function expandIPv6Groups(literal: string): number[] | undefined {
 	let embeddedGroups: number[] = [];
 	if (lastSegment.includes('.')) {
 		const octets = parseIPv4Octets(lastSegment);
-		if (!octets) return undefined;
+		// A leading zero is not part of the syntax, and some parsers read it as octal
+		if (!octets || /(^|\.)0\d/.test(lastSegment)) return undefined;
 		embeddedGroups = [(octets[0] << 8) | octets[1], (octets[2] << 8) | octets[3]];
 		if (tail.length > 0) tail = tail.slice(0, -1);
 		else head = head.slice(0, -1);
@@ -218,11 +255,28 @@ function carriedIPv4(groups: readonly number[]): number[] | undefined {
 }
 
 /**
+ * Whether an address is in the part of `2001::/23`, set aside for IETF protocols, that is not on the
+ * public internet: all of it, Teredo (`2001::/32`) included, but the assignments that IANA lists as
+ * globally reachable.
+ * @internal
+ */
+function isReservedProtocolAssignment(groups: readonly number[]): boolean {
+	const [first, second, third] = groups;
+	if (first !== 0x2001 || second >= 0x0200) return false;
+	if (second === 3) return false; // 2001:3::/32, AMT
+	// 2001:1::1, ::2 and ::3, anycast addresses
+	if (second === 1 && groups.slice(2, 7).every((group) => group === 0) && groups[7] >= 1 && groups[7] <= 3) return false;
+	if (second === 4 && third === 0x0112) return false; // 2001:4:112::/48, AS112
+	const block = second & 0xfff0;
+	return block !== 0x20 && block !== 0x30; // ORCHIDv2; drone identifiers
+}
+
+/**
  * Classifies the eight groups of an IPv6 address. Returns `undefined` for a public address.
  * @internal
  */
 function classifyIPv6Groups(hostname: string, groups: readonly number[]): IPrivateHostDetails | undefined {
-	const [first, second, third] = groups;
+	const [first, second] = groups;
 	if (groups.slice(0, 7).every((group) => group === 0)) {
 		if (groups[7] === 1) return { hostname, kind: 'loopback' };
 		if (groups[7] === 0) return { hostname, kind: 'unspecified' };
@@ -239,60 +293,75 @@ function classifyIPv6Groups(hostname: string, groups: readonly number[]): IPriva
 	}
 	if ((first & 0xfe00) === 0xfc00) return { hostname, kind: 'unique-local' }; // fc00::/7
 	if ((first & 0xffc0) === 0xfe80) return { hostname, kind: 'link-local' }; // fe80::/10
+	if ((first & 0xffc0) === 0xfec0) return { hostname, kind: 'private' }; // fec0::/10, former site-local
 	if ((first & 0xff00) === 0xff00) return { hostname, kind: 'multicast' }; // ff00::/8
 	// Public unicast addresses are all in 2000::/3, less the parts kept for documentation and benchmarking
 	const reserved =
 		(first & 0xe000) !== 0x2000 ||
-		(first === 0x2001 && (second === 0x0db8 || (second === 0x0002 && third === 0))) ||
+		(first === 0x2001 && second === 0x0db8) ||
+		isReservedProtocolAssignment(groups) ||
 		(first === 0x3fff && (second & 0xf000) === 0);
 	return reserved ? { hostname, kind: 'reserved' } : undefined;
 }
 
 /**
- * Classifies an IP address literal as `URL` writes it for http. A bracketed IPv6 literal that cannot
- * be parsed is `unclassifiable`.
+ * The host as `URL` writes it for http, which settles percent-encoding, letter case and the decimal,
+ * octal, hex and short forms of IPv4. Other schemes leave the host as typed, so it is done here.
+ * Returns `undefined` for text that is not a host alone.
  * @internal
  */
-function classifyAddress(hostname: string): IPrivateHostDetails | undefined {
-	if (hostname.startsWith('[') && hostname.endsWith(']')) {
-		const groups = expandIPv6Groups(hostname.slice(1, -1));
-		return groups ? classifyIPv6Groups(hostname, groups) : { hostname, kind: 'unclassifiable' };
+function parseHost(hostname: string): string | undefined {
+	// Characters that end the host or that `URL` drops, so that it would read something else
+	if (/[/\\?#@:\s\p{Cc}]/u.test(hostname)) return undefined;
+	try {
+		return new URL(`http://${hostname}/`).hostname;
+	} catch {
+		return undefined;
 	}
-
-	const octets = parseIPv4Octets(hostname);
-	const kind = octets ? classifyIPv4Octets(octets) : undefined;
-	return kind ? { hostname, kind } : undefined;
 }
 
 /**
- * The host as `URL` writes it for http, which settles percent-encoding, letter case and the decimal,
- * octal, hex and short forms of IPv4. Other schemes leave the host as typed, so it is done here.
+ * Whether the host, as {@link parseHost} gives it, can be a host name or an IPv4 address: labels of
+ * letters, digits, hyphens and underscores, none of them empty or a bare `xn--`, with at most one
+ * trailing dot.
+ * `URL` accepts more, such as a comma, which some clients read as a list of hosts.
  * @internal
  */
-function canonicalHost(hostname: string): string {
-	const bare = hostname.startsWith('[') || !hostname.includes(':');
-	if (bare && !/[/\\?#@\s]/.test(hostname)) {
-		try {
-			return new URL(`http://${hostname}/`).hostname;
-		} catch {
-			// Not a host that http accepts
-		}
-	}
-	return hostname.toLowerCase();
+function isHostName(host: string): boolean {
+	const labels = host.endsWith('.') ? host.slice(0, -1) : host;
+	return labels.split('.').every((label) => label !== 'xn--' && /^[a-z0-9_-]+$/.test(label));
+}
+
+/**
+ * The result for what cannot be classified. It never holds the input.
+ * @internal
+ */
+function unclassifiable(): IPrivateHostDetails {
+	return { hostname: '', kind: 'unclassifiable' };
 }
 
 /**
  * Classifies a host as a non-public address or a localhost name (`localhost` and anything under it,
- * with or without trailing dots). No other name is looked at, and none is resolved.
+ * with or without one trailing dot). No other name is looked at, and none is resolved. Text that is
+ * not a host is `unclassifiable`.
  * @internal
  */
 function classifyPrivateHost(hostname: string): IPrivateHostDetails | undefined {
-	const host = canonicalHost(hostname);
-	let name = host;
-	while (name.endsWith('.')) name = name.slice(0, -1);
+	if (hostname.startsWith('[') && hostname.endsWith(']')) {
+		// A zone identifier (`fe80::1%eth0`) does not affect the range, and is not passed on
+		const [address, ...zone] = hostname.slice(1, -1).split('%');
+		if (zone.length > 0 && !(zone.length === 1 && /^[A-Za-z0-9._~-]+$/.test(zone[0]))) return unclassifiable();
+		const groups = expandIPv6Groups(address);
+		return groups ? classifyIPv6Groups(`[${address}]`, groups) : unclassifiable();
+	}
+
+	const host = parseHost(hostname);
+	if (host === undefined || !isHostName(host)) return unclassifiable();
+	const name = host.endsWith('.') ? host.slice(0, -1) : host;
 	if (name === 'localhost' || name.endsWith('.localhost')) return { hostname, kind: 'loopback' };
-	const details = classifyAddress(host);
-	return details && { ...details, hostname };
+	const octets = parseIPv4Octets(host);
+	const kind = octets ? classifyIPv4Octets(octets) : undefined;
+	return kind ? { hostname, kind } : undefined;
 }
 
 /**
@@ -328,7 +397,7 @@ function normalizeScheme(scheme: string): string {
  * can supply a single callback. Every callback must throw (`never`).
  */
 export interface IAssertSecureUriOptions {
-	/** Called if the URI cannot be parsed; must throw. `cause` never holds the URI, which may carry credentials. */
+	/** Called if the URI is longer than 8192 bytes (UTF-8) or cannot be parsed; must throw. `cause` never holds the URI, which may carry credentials. */
 	readonly onInvalidUri: (message: string, cause?: Error) => never;
 	/**
 	 * Schemes the URI may use, as `URL.protocol` values (`'https:'`) or bare names (`'https'`) —
@@ -349,8 +418,9 @@ export interface IAssertSecureUriOptions {
 	readonly onInsecure?: (message: string) => never;
 	/**
 	 * When `true`, rejects non-public IP addresses, in any spelling (see {@link TPrivateHostKind}), and
-	 * `localhost` names, via `onPrivateHost`. Does not force HTTPS and does not resolve DNS, so other
-	 * names that lead to a private address pass. Defaults to `false`.
+	 * `localhost` names, via `onPrivateHost`. A URI without a host (`mailto:`, `urn:`, `file:///`) and
+	 * a host that cannot be classified are refused too. Does not force HTTPS and does not resolve DNS,
+	 * so other names that lead to a private address pass. Defaults to `false`.
 	 */
 	readonly blockPrivateHosts?: boolean;
 	/** Called for a blocked private host; must throw. Falls back to `onInvalidUri`. */
@@ -377,6 +447,8 @@ function callbackDidNotThrow(callbackName: string, cause?: Error): AssertSecureU
  * - `uri` takes a list of allowed schemes, refuses plaintext ones unless allowed, and can refuse
  *   non-public IP addresses.
  * - `classifyPrivateHost` is the host classification behind that last check.
+ *
+ * All three refuse a URI longer than 8192 bytes (UTF-8) through `onInvalidUri`, without parsing it.
  *
  * Failures are reported through callbacks, which must throw, so that each caller raises its own
  * error type. Apart from `localhost` names, only IP addresses are classified: names are never
@@ -450,6 +522,11 @@ export const AssertSecureUri = {
 			allowInsecureHttp?: boolean;
 		},
 	): URL {
+		if (isTooLong(uri)) {
+			options.onInvalidUri(`Invalid HTTP URI: longer than ${MAX_URI_BYTES} bytes`);
+			throw callbackDidNotThrow('onInvalidUri');
+		}
+
 		let parsed: URL | undefined;
 		try {
 			parsed = new URL(uri);
@@ -518,6 +595,11 @@ export const AssertSecureUri = {
 			onInsecure: (message: string) => never;
 		},
 	): URL {
+		if (isTooLong(uri)) {
+			options.onInvalidUri(`Invalid WebSocket URI: longer than ${MAX_URI_BYTES} bytes`);
+			throw callbackDidNotThrow('onInvalidUri');
+		}
+
 		let parsed: URL | undefined;
 		try {
 			parsed = new URL(uri);
@@ -598,6 +680,11 @@ export const AssertSecureUri = {
 	 * ```
 	 */
 	uri(uri: string, options: IAssertSecureUriOptions): URL {
+		if (isTooLong(uri)) {
+			options.onInvalidUri(`Invalid URI: longer than ${MAX_URI_BYTES} bytes`);
+			throw callbackDidNotThrow('onInvalidUri');
+		}
+
 		let parsed: URL;
 		try {
 			parsed = new URL(uri);
@@ -626,7 +713,11 @@ export const AssertSecureUri = {
 		if (options.blockPrivateHosts === true) {
 			const details = classifyPrivateHost(parsed.hostname);
 			if (details) {
-				const message = `URI host ${parsed.hostname} targets a ${details.kind} address${details.embeddedIPv4 ? ` (embedded IPv4 ${details.embeddedIPv4})` : ''}, which is blocked to prevent server-side request forgery.`;
+				let message = `URI host ${parsed.hostname} targets a ${details.kind} address${details.embeddedIPv4 ? ` (embedded IPv4 ${details.embeddedIPv4})` : ''}, which is blocked to prevent server-side request forgery.`;
+				if (details.kind === 'unclassifiable') {
+					const problem = parsed.hostname === '' ? 'URI has no host to check' : 'URI host cannot be classified';
+					message = `${problem}, so it is blocked to prevent server-side request forgery.`;
+				}
 				if (options.onPrivateHost) options.onPrivateHost(message, details);
 				else options.onInvalidUri(message);
 				throw callbackDidNotThrow('onPrivateHost');
@@ -639,11 +730,14 @@ export const AssertSecureUri = {
 	/**
 	 * Classifies a host as non-public: an IP address in any spelling `URL` accepts, an IPv6 address
 	 * that carries a non-public IPv4 address, or a `localhost` name. Other names are never
-	 * resolved, so they give `undefined`, as public addresses do. A bracketed IPv6 literal that cannot
-	 * be parsed is `unclassifiable` (fail closed).
+	 * resolved, so they give `undefined`, as public addresses do. Text that is not a host alone (an
+	 * empty string, an unbracketed IPv6 address such as `::1`, a host with a port, a malformed
+	 * address, a name with an empty label or with a character other than a letter, digit, hyphen or
+	 * underscore, such as a comma) is `unclassifiable` with an empty `hostname` (fail closed).
 	 *
-	 * @param hostname - A hostname as reported by `URL.hostname` (IPv6 literals bracketed)
-	 * @returns Details when the host is non-public, otherwise `undefined`
+	 * @param hostname - A host alone, such as `URL.hostname` (IPv6 literals bracketed)
+	 * @returns `undefined` only for a public address or a name other than a `localhost` one, otherwise
+	 * details
 	 */
 	classifyPrivateHost(hostname: string): IPrivateHostDetails | undefined {
 		return classifyPrivateHost(hostname);

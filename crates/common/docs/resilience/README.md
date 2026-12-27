@@ -124,7 +124,7 @@ Use one time source per breaker. On `wasm32` `CircuitBreaker::new` returns `Resi
 
 | Item | Description |
 |---|---|
-| `Backoff` | `strategy`, `initial_delay`, `max_delay`, `multiplier`, `jitter`; `with_*` builders, `validate()` (exponential multiplier finite and at least 1, jitter in `0..=1`, `initial_delay <= max_delay`). |
+| `Backoff` | `strategy`, `initial_delay`, `max_delay` (bounds every delay, jitter included), `multiplier`, `jitter`; `with_*` builders, `validate()` (exponential multiplier finite and at least 1, jitter in `0..=1`, `initial_delay <= max_delay`). |
 | `Backoff::delay(attempt, random) -> Duration` | The delay after a failed attempt; pure given `random`. |
 | `Backoff::delays()`, `Backoff::delays_with(random)` | Endless iterator (`Delays`) over the schedule. |
 | `BackoffStrategy` | `Exponential` or `Linear`. |
