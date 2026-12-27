@@ -95,8 +95,20 @@ fn applies_jitter_deterministically() {
 #[test]
 fn jitter_applies_to_the_capped_delay() {
     let backoff = base().with_jitter(0.5);
-    assert_eq!(backoff.delay(10, || 1.0), ms(1500));
     assert_eq!(backoff.delay(10, || 0.0), ms(500));
+    assert_eq!(backoff.delay(10, || 0.25), ms(750));
+}
+
+#[test]
+fn jitter_never_exceeds_the_maximum_delay() {
+    let backoff = base().with_jitter(0.5);
+    assert_eq!(backoff.delay(10, || 1.0), ms(1000));
+    // Below the cap, upward jitter is cut off where it would pass it.
+    assert_eq!(backoff.delay(3, || 1.0), ms(1000));
+    assert_eq!(
+        backoff.with_max_delay(Duration::ZERO).delay(0, || 1.0),
+        ms(0)
+    );
 }
 
 #[test]

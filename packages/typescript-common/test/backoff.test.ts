@@ -44,7 +44,7 @@ describe('ComputeBackoffDelay', () => {
 
 	it('floors fractional results and never returns negative', () => {
 		expect(ComputeBackoffDelay(0, { ...BASE, initialDelay: 10.9 })).toBe(10);
-		expect(ComputeBackoffDelay(0, { ...BASE, jitterFactor: 2 }, () => 0)).toBe(0);
+		expect(ComputeBackoffDelay(0, { ...BASE, jitterFactor: 1 }, () => 0)).toBe(0);
 	});
 
 	it('defaults to Math.random', () => {

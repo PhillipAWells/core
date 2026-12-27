@@ -11,15 +11,35 @@ export function assertDelay(value: number, name: string, limit: number = Infinit
 	throw new Error(`${name} must be a non-negative number, received ${String(value)}`);
 }
 
-/** Rejects delays and factors that cannot give a usable delay. */
+/**
+ * Rejects delays and factors that cannot give a usable delay: a negative or `NaN` value, a jitter
+ * factor above 1, and a multiplier below 1 or infinite. The `'linear'` strategy ignores the
+ * multiplier, so any value of it passes.
+ *
+ * @throws {Error} If an option is out of range
+ */
 export function assertBackoff(
-	options: { initialDelay: number; maxDelay: number; backoffMultiplier: number; jitterFactor: number },
+	options: {
+		initialDelay: number;
+		maxDelay: number;
+		backoffMultiplier: number;
+		backoffStrategy?: 'exponential' | 'linear';
+		jitterFactor: number;
+	},
 	prefix = 'ComputeBackoffDelay',
 ): void {
 	assertDelay(options.initialDelay, `${prefix} initialDelay`, Number.MAX_VALUE);
 	assertDelay(options.maxDelay, `${prefix} maxDelay`);
-	assertDelay(options.backoffMultiplier, `${prefix} backoffMultiplier`, Number.MAX_VALUE);
-	assertDelay(options.jitterFactor, `${prefix} jitterFactor`, Number.MAX_VALUE);
+	if (options.backoffStrategy !== 'linear') {
+		assertDelay(options.backoffMultiplier, `${prefix} backoffMultiplier`, Number.MAX_VALUE);
+		if (options.backoffMultiplier < 1) {
+			throw new Error(`${prefix} backoffMultiplier must be at least 1, received ${options.backoffMultiplier}`);
+		}
+	}
+	const { jitterFactor } = options;
+	if (typeof jitterFactor !== 'number' || !(jitterFactor >= 0 && jitterFactor <= 1)) {
+		throw new Error(`${prefix} jitterFactor must be a number from 0 to 1, received ${String(jitterFactor)}`);
+	}
 }
 
 /** A pending call made by {@link startTimer}. */
