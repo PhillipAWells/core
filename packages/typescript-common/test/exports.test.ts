@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import * as library from '../src/index.js';
 
 describe('package entry point', () => {
-	it('exposes the runtime exports of 3.1.1', () => {
+	it('exposes exactly the recorded runtime exports', () => {
 		expect(Object.keys(library).sort()).toMatchSnapshot();
 	});
 

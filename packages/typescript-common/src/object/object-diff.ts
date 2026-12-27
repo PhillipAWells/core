@@ -58,8 +58,8 @@ export function ObjectDiff(objA: Record<string, unknown>, objB: Record<string, u
 		allKeys.add(key);
 	}
 	for (const key of allKeys) {
-		const inA = Object.hasOwn(objA, key);
-		const inB = Object.hasOwn(objB, key);
+		const inA = Object.prototype.hasOwnProperty.call(objA, key);
+		const inB = Object.prototype.hasOwnProperty.call(objB, key);
 		if (inA && !inB) {
 			defineValue(result.removed, key, objA[key]);
 		} else if (!inA && inB) {

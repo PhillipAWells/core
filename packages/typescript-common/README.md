@@ -32,11 +32,17 @@ yarn add @pawells/typescript-common
 
 ## Upgrading from 3.x
 
-The exports are the same as in 3.1.1. These behaviours changed.
+Every 3.1.1 export is still there, and there are new ones. These behaviours changed.
 
 **Invalid sizes and counts now throw an `Error`.** Negative, fractional, `NaN` or non-number values are rejected for: `ArraySample` `n`, `ArrayChunk` `size`, `ArrayFlatten` `depth`, `LRUCache` `maxSize` (and so `Memoize`, `ObjectFilterCached` and `MapObjectCached` cache sizes), `PadString` `length`, `TruncateString` `maxLength`, `IsInputSafe` `maxLength`, `ElapsedTime` `maxUnits` and padding lengths, and `WithRetry` `maxRetries` (as a rejection). `Infinity` still means no limit.
 
 **Other invalid arguments now throw too.** `ArrayRange` rejects `NaN`. `ElapsedTime` (constructor, `TotalMilliseconds`, `From`, `Format`, `FormatElapsedTime`) rejects `NaN` and infinite milliseconds. `WithRetry` rejects a negative or `NaN` `initialDelay`, `maxDelay` or `backoffMultiplier`, and an infinite `initialDelay` or `backoffMultiplier`.
+
+**Errors**
+
+- `GetErrorMessage` appends the cause: `'fetch failed (caused by: connect ECONNREFUSED)'`. Cause messages can carry internal detail such as hosts, paths or queries, so do not show the result to end users unchecked; use `error.message` if you only want the outer message.
+- `ObjectClone`, `TransformObject` and `ObjectHash` throw `ObjectUtilsError`, still an `Error`, with a `Code`.
+- `ObjectClone` returns the text of ObjectId-shaped values (with `toHexString()`, or `_bsontype: 'ObjectId'`; plain data with only that field is cloned as an object) instead of throwing.
 
 **Arrays**
 
@@ -77,7 +83,8 @@ The exports are the same as in 3.1.1. These behaviours changed.
 
 **Other**
 
-- `JSON_DATE_SCHEMA` accepts only ISO 8601 dates and rejects everything else.
+- `JSON_DATE_SCHEMA` accepts only ISO 8601 dates in the extended format (`2024-01-15`, not `20240115`) and rejects everything else.
+- `GetErrorMessage` gained an optional parameter, so TypeScript no longer accepts it point-free where more arguments are passed, as in `errors.map(GetErrorMessage)`. Write `errors.map((error) => GetErrorMessage(error))`.
 - `LRUCache` evicts an `undefined` key and refreshes an `undefined` value when it is read.
 
 ## Quick Start
@@ -218,8 +225,21 @@ Custom error base class and safe extraction utilities.
 | `AssertErrorMetadata(metadata)`   | function | Asserts (throws via Zod) that `metadata` conforms to `TErrorMetadata`.                                                                                                                    |
 | `ValidateErrorMetadata(metadata)` | function | Returns `true` if `metadata` conforms to `TErrorMetadata`, `false` otherwise.                                                                                                             |
 | `ERROR_METADATA_SCHEMA`           | const    | Zod schema backing `TErrorMetadata`; validates `{ code?: string; cause?: Error }`.                                                                                                                          |
-| `GetErrorMessage(error)`          | function | Returns `error.message` for `Error` instances; `String(error)` for everything else. Safe to call in `catch` blocks with `unknown`.                                                        |
-| `GetErrorStack(error)`            | function | Returns `error.stack` for `Error` instances when defined; `undefined` otherwise.                                                                                                          |
+| `GetErrorMessage(error, options?)` | function | Returns the message of an `Error`, followed by `(caused by: ...)` if it has a cause; `String(value)` otherwise (`jsonStringifyObjects` gives JSON for objects). Never throws. Cause text may carry internal detail: do not show it to end users unchecked. |
+| `GetErrorStack(error)`            | function | Returns `error.stack` for `Error` instances when defined; `undefined` otherwise. Never throws.                                                                                                          |
+| `ToError(value)` | function | Returns `value` if it is an `Error`, otherwise a new `Error` with its text. Never throws. |
+| `IsErrnoException(error)` | function | Type guard for an `Error` with a string `code`. |
+| `IErrnoException` | interface | An `Error` with `code`, and optional `errno`, `path` and `syscall`. |
+| `IGetErrorMessageOptions` | interface | `{ jsonStringifyObjects?: boolean }` |
+| `CreateCodedErrorClass(codes, defaultCode?, options?)` | function | Creates a `BaseError` subclass with a frozen static `Code` and a `(message, { code?, cause? })` constructor. |
+| `CreateCodedForeignErrorClass(base, codes, buildBaseArgs, defaultCode?)` | function | The same contract on top of another `Error` class. |
+| `ClassifyNativeError(error, mappings, factory, defaultCode)` | function | Returns the error built for the first matching mapping. |
+| `ObjectUtilsError` | class | Thrown by object utilities; `ObjectUtilsError.Code` lists the codes. |
+| `OBJECT_UTILS_ERROR_CODES` | const | The codes of `ObjectUtilsError`. |
+| `ICodedErrorOptions`, `ICodedErrorClass`, `ICreateCodedErrorClassOptions`, `TCodedErrorBaseClass` | types | Types of `CreateCodedErrorClass`. |
+| `ICodedForeignErrorClass`, `TCodedForeignBaseClass`, `TCodedForeignArgsBuilder` | types | Types of `CreateCodedForeignErrorClass`. |
+| `IClassifyNativeErrorMapping` | interface | `{ test, code, message?, rethrow? }` |
+| `MakeValidate(assert)` | function | Turns an assertion function into a boolean type guard. |
 
 ---
 
@@ -252,7 +272,7 @@ Utilities for cloning, diffing, picking, merging, hashing, and filtering plain o
 | `CreateJsonCircularReplacer(placeholder?)`                         | function  | Returns a `JSON.stringify` replacer that replaces circular references with `'[Circular]'`.            |
 | `FilterDangerousKeys<T>(obj)`                          | function  | Removes keys that could enable prototype pollution (`__proto__`, `constructor`, `prototype`).         |
 | `FilterObject<T>(obj, predicate)`                      | function  | Returns a `Partial<T>` containing only the properties for which `predicate` returns `true`.           |
-| `IsInputSafe(input, maxLength?)`                       | function  | Returns `false` for strings longer than `maxLength` (default 10000) or containing path traversal, null byte or BOM patterns; otherwise `true`. |
+| `IsInputSafe(input, maxLength?)`                       | function  | Returns `false` for strings longer than `maxLength` (default 10000) or containing a `/`, path traversal, null byte or BOM patterns; otherwise `true`. |
 | `IsObject(item)`                                       | function  | Type guard — returns `true` if `item` is a plain object (not `null`, not an array).                   |
 | `IsPropertyKeySafe(key)`                               | function  | Returns `true` if `key` is safe to use as a property name (no prototype-pollution risk).              |
 | `IsPropertyPathSafe(path)`                             | function  | Returns `true` if every segment of a dot-notation path is safe.                                       |
@@ -368,7 +388,7 @@ Value-objects and classes for measuring and formatting durations.
 
 ### Zod Utilities (standalone)
 
-All schemas are built with the zod v4 API (`zod/v4`).
+All schemas are built with Zod 4, imported from `zod`.
 
 | Symbol                     | Kind  | Description                                                                                                                                                |
 | -------------------------- | ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -380,7 +400,7 @@ All schemas are built with the zod v4 API (`zod/v4`).
 | `JSON_SERIALIZABLE_SCHEMA` | const | Recursive Zod schema accepting any JSON-serializable value.                                                                                                |
 | `TJSONSerializable`        | type  | `string \| number \| boolean \| null \| TJSONSerializable[] \| { [key: string]: TJSONSerializable }`                                                       |
 | `JSON_OBJECT_SCHEMA`       | const | Zod schema for a `Record<string, TJSONSerializable>`.                                                                                                      |
-| `JSON_DATE_SCHEMA`         | const | Zod schema that parses an ISO 8601 date or date-time string into a `Date` and rejects anything else. |
+| `JSON_DATE_SCHEMA`         | const | Zod schema that parses an ISO 8601 date or date-time string in the extended format (`2024-01-15`, not `20240115`) into a `Date` and rejects anything else. |
 
 ---
 

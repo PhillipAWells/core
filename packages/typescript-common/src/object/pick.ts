@@ -53,7 +53,7 @@ export function ObjectPick<T extends object, K extends keyof T>(obj: T, keys: re
 	}
 	return keys.reduce(
 		(result, key) => {
-			if (Object.hasOwn(obj, key)) {
+			if (Object.prototype.hasOwnProperty.call(obj, key)) {
 				defineValue(result, key, obj[key]);
 			}
 			return result;

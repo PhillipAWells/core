@@ -1,6 +1,6 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`package entry point > exposes the runtime exports of 3.1.1 1`] = `
+exports[`package entry point > exposes exactly the recorded runtime exports 1`] = `
 [
   "ArrayChunk",
   "ArrayCompact",
@@ -21,9 +21,12 @@ exports[`package entry point > exposes the runtime exports of 3.1.1 1`] = `
   "BaseError",
   "CamelCase",
   "Capitalize",
+  "ClassifyNativeError",
   "Compose",
   "CountOccurrences",
   "CreateCircularReferenceDetector",
+  "CreateCodedErrorClass",
+  "CreateCodedForeignErrorClass",
   "CreateJsonCircularReplacer",
   "DEFAULT_CACHED_OBJECT_MAX_SIZE",
   "Debounce",
@@ -44,6 +47,7 @@ exports[`package entry point > exposes the runtime exports of 3.1.1 1`] = `
   "GetErrorMessage",
   "GetErrorStack",
   "IsBlankString",
+  "IsErrnoException",
   "IsHexString",
   "IsInputSafe",
   "IsObject",
@@ -54,10 +58,12 @@ exports[`package entry point > exposes the runtime exports of 3.1.1 1`] = `
   "JSON_SERIALIZABLE_SCHEMA",
   "KebabCase",
   "LRUCache",
+  "MakeValidate",
   "MapObject",
   "MapObjectCached",
   "Memoize",
   "OBJECT_ID_SCHEMA",
+  "OBJECT_UTILS_ERROR_CODES",
   "ObjectClone",
   "ObjectDiff",
   "ObjectEquals",
@@ -75,6 +81,7 @@ exports[`package entry point > exposes the runtime exports of 3.1.1 1`] = `
   "ObjectSetPropertyByPath",
   "ObjectSortKeys",
   "ObjectToKeyValuePairs",
+  "ObjectUtilsError",
   "Once",
   "PadString",
   "PascalCase",
@@ -94,6 +101,7 @@ exports[`package entry point > exposes the runtime exports of 3.1.1 1`] = `
   "StringEquals",
   "StripHTML",
   "Throttle",
+  "ToError",
   "TransformObject",
   "TruncateString",
   "Unique",

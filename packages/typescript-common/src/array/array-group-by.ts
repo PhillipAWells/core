@@ -32,7 +32,7 @@ export function ArrayGroupBy<T, K extends string | number | symbol>(array: reado
 	for (const item of array) {
 		const key = keyFn(item);
 		// Own properties only, so that keys such as `constructor` and `__proto__` are ordinary keys.
-		if (!Object.hasOwn(result, key)) {
+		if (!Object.prototype.hasOwnProperty.call(result, key)) {
 			defineValue(result, key, []);
 		}
 		result[key].push(item);

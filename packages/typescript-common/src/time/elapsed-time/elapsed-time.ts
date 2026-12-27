@@ -442,8 +442,8 @@ export class ElapsedTime {
 		if (options.maxUnits !== undefined) assertCount(options.maxUnits, 'ElapsedTime maxUnits');
 		// Handle predefined formats
 		const stripped = format.toLowerCase().replace(UNDERSCORE_REGEX, '');
-		const formatKey = Object.hasOwn(FORMAT_ALIASES, stripped) ? FORMAT_ALIASES[stripped]! : stripped;
-		if (Object.hasOwn(FORMATS, formatKey)) {
+		const formatKey = Object.prototype.hasOwnProperty.call(FORMAT_ALIASES, stripped) ? FORMAT_ALIASES[stripped]! : stripped;
+		if (Object.prototype.hasOwnProperty.call(FORMATS, formatKey)) {
 			resolvedOptions = { ...FORMATS[formatKey as keyof IFormats], ...options };
 		}
 		const appliedOptions = ApplyDefaultOptions(resolvedOptions);

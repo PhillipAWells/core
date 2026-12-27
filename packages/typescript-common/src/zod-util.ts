@@ -1,5 +1,5 @@
 import { SemVer } from 'semver';
-import { z } from 'zod/v4';
+import { z } from 'zod';
 /**
  * Zod schema for MongoDB ObjectId validation.
  *
@@ -193,13 +193,14 @@ export const JSON_OBJECT_SCHEMA: z.ZodRecord<
  *
  * @example
  * JSON_DATE_SCHEMA.parse('not-a-date'); // throws ZodError
+ * JSON_DATE_SCHEMA.parse('20240115'); // throws ZodError: only the extended format, with `-` and `:`
  */
 export const JSON_DATE_SCHEMA: z.ZodPipe<z.ZodString, z.ZodTransform<Date, string>> = z.string().transform((val, ctx) => {
 	const date = parseIsoDate(val);
 	if (date === undefined) {
 		ctx.addIssue({
 			code: z.ZodIssueCode.custom,
-			message: `Invalid ISO 8601 date string: "${val}"`,
+			message: `Invalid date string (ISO 8601 expected): "${val}"`,
 		});
 		return z.NEVER;
 	}

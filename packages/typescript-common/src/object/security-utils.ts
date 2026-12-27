@@ -179,7 +179,7 @@ export function SanitizePropertyKey(key: string): string | undefined {
 export function FilterDangerousKeys<T extends Record<string, unknown>>(obj: T): Partial<T> {
 	const filtered: Partial<T> = {};
 	for (const key in obj) {
-		if (Object.hasOwn(obj, key) && IsPropertyKeySafe(key)) {
+		if (Object.prototype.hasOwnProperty.call(obj, key) && IsPropertyKeySafe(key)) {
 			filtered[key] = obj[key];
 		}
 	}

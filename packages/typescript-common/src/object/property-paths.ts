@@ -72,9 +72,9 @@ export function ObjectGetPropertyByPath<T = unknown>(obj: unknown, path: string,
 		if (result === null || result === undefined || typeof result !== 'object') {
 			return defaultValue;
 		}
-		// Use Object.hasOwn to prevent prototype chain access
+		// Own properties only, to prevent prototype chain access
 		const resultObj = result as Record<string, unknown>;
-		if (!Object.hasOwn(resultObj, key)) {
+		if (!Object.prototype.hasOwnProperty.call(resultObj, key)) {
 			return defaultValue;
 		}
 		result = resultObj[key];

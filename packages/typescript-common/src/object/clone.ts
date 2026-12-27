@@ -1,6 +1,16 @@
+import { ObjectUtilsError } from '../error/object-utils-error.js';
 import { isPlainObject } from '../internal/is-plain-object.js';
 import { FilterDangerousKeys } from './security-utils.js';
 import type { TObjectTransformer } from './types.js';
+function isObjectIdShaped(value: unknown): value is { toHexString?(): string; _bsontype?: string; toString(): string } {
+	if (typeof value !== 'object' || value === null) return false;
+	const candidate = value as Record<string, unknown>;
+	if (typeof candidate['toHexString'] === 'function') return true;
+	if (candidate['_bsontype'] !== 'ObjectId' || typeof candidate['toString'] !== 'function') return false;
+	// Parsed data can have the field too: a plain object counts only if it brings its own conversion
+	return !isPlainObject(value) || Object.prototype.hasOwnProperty.call(value, 'toString');
+}
+
 /**
  * Creates a deep clone of an object with security protections.
  *
@@ -12,8 +22,9 @@ import type { TObjectTransformer } from './types.js';
  * @template T - The type of the object to clone
  * @param obj - Object to clone
  * @returns Deep clone of the object
- * @throws {Error} When `obj` contains circular references.
- * @throws {Error} When `obj` is a function, symbol, `Map`, `Set`, `WeakMap`, or a class instance.
+ * @throws {ObjectUtilsError} When `obj` contains circular references (`CIRCULAR_REFERENCE`).
+ * @throws {ObjectUtilsError} When `obj` is a function, symbol, `Map`, `Set`, `WeakMap`, or a class instance (`UNSUPPORTED_TYPE`).
+ * ObjectId-shaped values (with `toHexString()`, or `_bsontype: 'ObjectId'`) are cloned as their text.
  *
  * @example
  * ```typescript
@@ -48,7 +59,9 @@ function _cloneInternal(obj: unknown, visited: WeakSet<object>): unknown {
 	if (typeof obj === 'object' && obj !== null) {
 		// Check for circular reference
 		if (visited.has(obj)) {
-			throw new Error('ObjectClone: Circular reference detected, cannot clone object with circular references');
+			throw new ObjectUtilsError('ObjectClone: Circular reference detected, cannot clone object with circular references', {
+				code: ObjectUtilsError.Code.CIRCULAR_REFERENCE,
+			});
 		}
 		// Mark this object as visited
 		visited.add(obj);
@@ -77,6 +90,13 @@ function _cloneInternal(obj: unknown, visited: WeakSet<object>): unknown {
 		visited.delete(obj);
 		return result;
 	}
+	// ObjectId-shaped values (database identifiers) are cloned as their text
+	if (isObjectIdShaped(obj)) {
+		const text = typeof obj.toHexString === 'function' ? obj.toHexString() : obj.toString();
+		visited.delete(obj);
+		return text;
+	}
+
 	// Handle plain objects only
 	// Decided by the prototype: an own `constructor` property is a dropped key, not a type
 	if (isPlainObject(obj)) {
@@ -103,7 +123,9 @@ function _cloneInternal(obj: unknown, visited: WeakSet<object>): unknown {
 	}
 	// Provide detailed error message for unsupported types
 	const typeName = typeof obj === 'object' ? (Object.getPrototypeOf(obj)?.constructor?.name ?? 'Object') : typeof obj;
-	throw new Error(`ObjectClone: ${typeName} objects are not supported. Create a new ${typeName} instance manually.`);
+	throw new ObjectUtilsError(`ObjectClone: ${typeName} objects are not supported. Create a new ${typeName} instance manually.`, {
+		code: ObjectUtilsError.Code.UNSUPPORTED_TYPE,
+	});
 }
 /**
  * Transforms an object using a transformer function.
@@ -133,7 +155,9 @@ export function TransformObject<TInput extends object, TOutput extends object>(
 	transformer: TObjectTransformer<TInput, TOutput>,
 ): TOutput {
 	if (!obj || typeof obj !== 'object') {
-		throw new Error('TransformObject: Input must be a valid object');
+		throw new ObjectUtilsError('TransformObject: Input must be a valid object', {
+			code: ObjectUtilsError.Code.INVALID_INPUT,
+		});
 	}
 	return transformer(obj);
 }

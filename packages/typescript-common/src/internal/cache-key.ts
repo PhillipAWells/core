@@ -2,15 +2,23 @@ import { isPlainObject } from './is-plain-object.js';
 
 // Functions and unregistered symbols are told apart by identity.
 const identities = new WeakMap<object, number>();
+// For engines that do not accept symbols as WeakMap keys.
+// Bounded: a symbol that is dropped gets a new identity, so its cache entry is missed, never confused.
+const MAX_SYMBOL_IDENTITIES = 1000;
+const symbolIdentities = new Map<symbol, number>();
 let lastIdentity = 0;
 
 function identityOf(value: unknown): number {
-	// Node.js 22 accepts unregistered symbols as WeakMap keys; the ES2022 types do not.
+	// Newer engines accept unregistered symbols as WeakMap keys; the ES2022 types do not.
 	const key = value as object;
-	let identity = identities.get(key);
-	if (identity === undefined) {
-		identity = ++lastIdentity;
+	const known = identities.get(key) ?? (typeof value === 'symbol' ? symbolIdentities.get(value) : undefined);
+	if (known !== undefined) return known;
+	const identity = ++lastIdentity;
+	try {
 		identities.set(key, identity);
+	} catch {
+		if (symbolIdentities.size >= MAX_SYMBOL_IDENTITIES) symbolIdentities.delete(symbolIdentities.keys().next().value!);
+		symbolIdentities.set(value as symbol, identity);
 	}
 	return identity;
 }

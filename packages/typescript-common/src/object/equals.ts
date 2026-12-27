@@ -78,7 +78,7 @@ function isSameClass(a: object, b: object): boolean {
 }
 
 function builtInName(prototype: object | null): string | undefined {
-	if (prototype === null || !Object.hasOwn(prototype, 'constructor')) return undefined;
+	if (prototype === null || !Object.prototype.hasOwnProperty.call(prototype, 'constructor')) return undefined;
 	const { constructor } = prototype;
 	return Function.prototype.toString.call(constructor).includes('[native code]') ? constructor.name : undefined;
 }
@@ -156,7 +156,7 @@ function equals(a: unknown, b: unknown, state: IComparison): boolean {
 	const symbolsB = Object.getOwnPropertySymbols(bObj);
 	if (symbolsA.length !== symbolsB.length) return false;
 	for (const key of keysA) {
-		if (!Object.hasOwn(bObj, key)) return false;
+		if (!Object.prototype.hasOwnProperty.call(bObj, key)) return false;
 		if (!equals(aObj[key], bObj[key], state)) return false;
 	}
 	const symbolsBSet = new Set(symbolsB);

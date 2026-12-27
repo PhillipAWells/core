@@ -3,6 +3,7 @@ export * from './array/index.js';
 export * from './error/index.js';
 export * from './enum/index.js';
 export * from './function/index.js';
+export * from './make-validate.js';
 export * from './object/index.js';
 export * from './string/index.js';
 export * from './time/index.js';

@@ -33,7 +33,7 @@ export function MapObject<T extends object>(obj: T, mapper: TPropertyMapper<T>):
 	}
 	const result = {} as Record<keyof T, unknown>;
 	for (const key in obj) {
-		if (Object.hasOwn(obj, key)) {
+		if (Object.prototype.hasOwnProperty.call(obj, key)) {
 			const value = obj[key];
 			defineValue(result, key, mapper(key, value));
 		}

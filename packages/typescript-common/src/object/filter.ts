@@ -226,7 +226,7 @@ export function FilterObject<T extends object>(obj: T, predicate: TPropertyFilte
 	}
 	const result: Partial<T> = {};
 	for (const key in obj) {
-		if (Object.hasOwn(obj, key)) {
+		if (Object.prototype.hasOwnProperty.call(obj, key)) {
 			const value = obj[key];
 			if (predicate(key, value)) {
 				defineValue(result, key, value);
