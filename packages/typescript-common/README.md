@@ -34,62 +34,58 @@ yarn add @pawells/typescript-common
 
 ## Upgrading from 3.x
 
-Every 3.1.1 export is still there, and there are new ones. These behaviours changed.
+Every 3.1.1 export is still there, and there are many new ones. These behaviours changed.
 
 **Invalid sizes and counts now throw an `Error`.** Negative, fractional, `NaN` or non-number values are rejected for: `ArraySample` `n`, `ArrayChunk` `size`, `ArrayFlatten` `depth`, `LRUCache` `maxSize` (and so `Memoize`, `ObjectFilterCached` and `MapObjectCached` cache sizes), `PadString` `length`, `TruncateString` `maxLength`, `IsInputSafe` `maxLength`, `ElapsedTime` `maxUnits` and padding lengths, and `WithRetry` `maxRetries` (as a rejection). `Infinity` still means no limit.
 
-**Other invalid arguments now throw too.** `ArrayRange` rejects `NaN`. `ElapsedTime` (constructor, `TotalMilliseconds`, `From`, `Format`, `FormatElapsedTime`) rejects `NaN` and infinite milliseconds. `WithRetry` rejects a negative or `NaN` `initialDelay`, `maxDelay` or `backoffMultiplier`, and an infinite `initialDelay` or `backoffMultiplier`. `Sleep` rejects a negative or `NaN` delay.
+**Other invalid arguments now throw too.** `ArrayRange` rejects `NaN`, an infinite step and an infinite range. `ElapsedTime` (constructor, `TotalMilliseconds`, `From`, `Format`, `FormatElapsedTime`) rejects `NaN` and infinite milliseconds. `WithRetry` rejects a negative or `NaN` `initialDelay`, `maxDelay` or `backoffMultiplier`, and an infinite `initialDelay` or `backoffMultiplier`. `Sleep` rejects a negative or `NaN` delay.
 
 **Errors**
 
 - `GetErrorMessage` appends the cause: `'fetch failed (caused by: connect ECONNREFUSED)'`. Cause messages can carry internal detail such as hosts, paths or queries, so do not show the result to end users unchecked; use `error.message` if you only want the outer message.
 - `ObjectClone`, `TransformObject` and `ObjectHash` throw `ObjectUtilsError`, still an `Error`, with a `Code`.
-- `ObjectClone` returns the text of ObjectId-shaped values (with `toHexString()`, or `_bsontype: 'ObjectId'`; plain data with only that field is cloned as an object) instead of throwing.
-
-**Retry**
-
-- `IRetryConfig` takes a type argument for `fallback`, and `onError` receives a `TResolvedRetryConfig`, with every default applied. An option set to `undefined` uses its default.
 
 **Keys and paths**
 
 - A `/` no longer makes a key unsafe, so names such as URLs and file paths work with the path, merge, filter and flatten functions. `IsInputSafe` still rejects `/`, as in 3.x. `__proto__`, `constructor`, `prototype`, `..`, encoded and look-alike separators stay unsafe.
-- `ObjectFilter` matches own properties only, not inherited members or class getters, and a filter with an unsafe key matches nothing.
+- `SanitizePropertyKey` also rejects keys that are dangerous after trimming, such as `' constructor '`.
+- `SanitizeJsonSchema` and `ObjectFlatten` leave out unsafe keys, including schema properties named `constructor` or `prototype`.
+- An own `__proto__` property is kept as an ordinary property, without changing the prototype, by `MapObject`, `FilterObject`, `ObjectPick`, `ObjectInvert`, `ObjectSortKeys` and `ObjectDiff`.
 - `ObjectSetPropertyByPath` does not write into inherited objects.
-- `FormatString` reads only the own properties of the parameters.
-- `ObjectFlatten` and `SanitizeJsonSchema` leave out unsafe keys.
 
 **Arrays**
 
-- `ArrayRange` throws for an infinite step, instead of returning `[]`.
-- A function given as a criteria value to `ArrayFilter` is a predicate, not a value to compare with.
-- `ArraySortBy` calls the key function once per item.
-- `ArrayRange` includes every step before `end`: `ArrayRange(0, 9, 4)` is `[0, 4, 8]`. An infinite range throws.
+- `ArrayRange` includes every step before `end`: `ArrayRange(0, 9, 4)` is `[0, 4, 8]`.
 - `ArrayIntersection` with a comparator or deep equality keeps the order and items of the first array.
 - `ArrayGroupBy` and `ArrayCountBy` work with keys such as `constructor` and `__proto__`.
+- A function given as a criteria value to `ArrayFilter` is a predicate, not a value to compare with.
+- `ArraySortBy` calls the key function once per item.
 
 **Objects**
 
-- `ObjectEquals` compares maps, sets, typed arrays, array buffers and boxed primitives by content; values of different kinds (such as a `Date` and `{}`) are unequal, as are two different `WeakMap`, `WeakSet` or `Promise` instances. This also affects `ArrayDifference`, `ArrayIntersection`, `ObjectDiff` and deep filtering.
-- `ObjectFilter` compares a `Date`, `Map`, `Set` or `RegExp` filter value instead of matching any object.
-- `ObjectMerge` merges only plain objects and arrays, and at the top level a plain object into an instance of your own class, which keeps its class. Everything else is taken whole from the source. A plain object or array no longer merges into the other kind; two arrays are concatenated. The result shares no plain object or array with the target.
-- `ObjectMerge` drops dangerous keys at every depth, so plain objects and arrays taken from the source are copies, not the same references.
-- `ObjectEquals` handles cycles, compares errors by name, message and cause, and treats instances of different classes as unequal.
-- `ObjectHasCircularReference` also looks inside maps and sets.
-- Case-insensitive `StringEquals` compares non-strings as they are instead of throwing a `TypeError`.
-- `WithRetry` never waits longer than `maxDelay`, jitter included.
-- `WithRetry` passes `fn` an `AbortSignal`; 3.x passed no argument. An `fn` with an optional first parameter now receives the signal there, so wrap it: `WithRetry(() => load())`.
-- `SanitizeJsonSchema` removes `__proto__`, `constructor` and `prototype` keys, including schema properties of those names.
-- `ObjectFilterCached`, `MapObjectCached` and `Memoize` no longer share results between different functions, or between values that only look alike as JSON (`NaN` and `null`, a date and its text). The cached variants no longer throw for `bigint` values, and do not cache class instances.
-- An own `__proto__` property is kept as an ordinary property, without changing the prototype, by `MapObject`, `FilterObject`, `ObjectPick`, `ObjectInvert`, `ObjectSortKeys` and `ObjectDiff`.
+- `ObjectEquals` compares maps, sets, typed arrays, array buffers and boxed primitives by content, and errors by name, message and cause. Values of different kinds or classes are unequal, as are two different `WeakMap`, `WeakSet` or `Promise` instances. It handles cycles. This also affects `ArrayDifference`, `ArrayIntersection`, `ObjectDiff` and deep filtering.
+- `ObjectFilter` matches own properties only, not inherited members or class getters; a filter with an unsafe key matches nothing; and a `Date`, `Map`, `Set` or `RegExp` is compared by content instead of matching any object.
+- `ObjectMerge` merges only plain objects and arrays, and at the top level a plain object into an instance of your own class, which keeps its class. Everything else is taken whole from the source. A plain object or array no longer merges into the other kind; two arrays are concatenated.
+- `ObjectMerge` drops dangerous keys at every depth and returns copies: the result shares no plain object or array with the target or the source.
+- `ObjectClone` returns the text of ObjectId-shaped values (with `toHexString()`, or `_bsontype: 'ObjectId'`; plain data with only that field is cloned as an object) instead of throwing, and accepts a plain object with an own `constructor` property, dropping that property.
 - `ObjectFlatten` keeps maps, sets, regular expressions and other built-ins as values, and throws `ObjectUtilsError` for circular input.
-- `ObjectClone` accepts a plain object with an own `constructor` property and drops that property.
-- `SanitizePropertyKey` also rejects keys that are dangerous after trimming, such as `' constructor '`.
+- `ObjectSortKeys` keeps symbol keys.
+- `ObjectHasCircularReference` also looks inside maps and sets.
+- `ObjectFilterCached`, `MapObjectCached` and `Memoize` no longer share results between different functions, or between values that only look alike as JSON (`NaN` and `null`, a date and its text). The cached variants no longer throw for `bigint` values, and do not cache class instances.
+- A circular reference detector of your own (`ICircularReferenceDetector`) also needs `unmarkVisited`.
 
 **Strings**
 
 - `PadString` never pads beyond `length`.
 - `CountOccurrences` returns 0 and `IsHexString` returns `false` for non-strings.
-- `FormatString` leaves placeholders such as `{constructor}` unless the parameters define them.
+- Case-insensitive `StringEquals` compares non-strings as they are instead of throwing a `TypeError`.
+- `FormatString` reads only the own properties of the parameters, so placeholders such as `{constructor}` stay unless the parameters define them.
+
+**Retry**
+
+- `WithRetry` never waits longer than `maxDelay`, jitter included.
+- `WithRetry` passes `fn` an `AbortSignal`; 3.x passed no argument. An `fn` with an optional first parameter now receives the signal there, so wrap it: `WithRetry(() => load())`.
+- `IRetryConfig` takes a type argument for `fallback`, and `onError` receives a `TResolvedRetryConfig`, with every default applied. An option set to `undefined` uses its default.
 
 **Time**
 
@@ -97,7 +93,7 @@ Every 3.1.1 export is still there, and there are new ones. These behaviours chan
 - `StopwatchEntry` takes an optional fourth argument, the paused time to exclude.
 - `ElapsedTime` `time` is always `H:MM` and `timeWithSeconds` always `H:MM:SS`, with total hours; string labels work with both. `maxUnits` limits the number of fields, `showZeroValues` has no effect on them, and a unit missing from custom labels keeps the clock layout.
 - `long` uses custom labels, and every format keeps its own label for units missing from `unitLabels`.
-- `maxUnits: 0` means no limit of its own, so the limit of the format applies, instead of giving an empty result.
+- `maxUnits: 0` means no limit of its own, so the limit of the format applies.
 
 **Other**
 
