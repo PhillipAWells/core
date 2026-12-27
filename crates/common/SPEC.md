@@ -33,6 +33,7 @@ The crate records no telemetry and prints nothing (`#![cfg_attr(not(test), deny(
 
 - Small primitives are duplicated on purpose: hex digit handling (`ids::id128`, `encoding::hex`), xorshift and SplitMix generators (`resilience::backoff`, `testing::rng`, `ids::entropy` and some tests). Modules never depend on one another and each feature builds alone, so a shared private module would be dead code under most feature sets.
 - `scratch::ScratchDir` and `testing::TempDir` are independent: the first returns `io::Result`, the second panics and takes options.
+- `uri` and `resilience` share behaviour with the TypeScript package `@pawells/typescript-common`. `tests/uri_vectors.rs` and `tests/resilience_vectors.rs` run the cases in `testdata/vectors/` at the repository root, which that package's tests run too. The files are read at run time, so building the crate does not need them.
 
 ## Module specifications
 
