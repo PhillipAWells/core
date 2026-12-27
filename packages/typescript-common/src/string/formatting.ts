@@ -5,11 +5,11 @@ import type { TFormatParams, TFormatArgs } from './types.js';
 const INDEX_PLACEHOLDER_REGEX = /\{(\d+)\}/gu;
 const KEY_PLACEHOLDER_REGEX = /\{(\w+)\}/gu;
 /** Regex to match HTML characters that require escaping. */
+const REGEXP_ESCAPE_REGEX = /[.*+?^${}()|[\]\\]/gu;
 const HTML_ESCAPE_REGEX = /[&<>"']/gu;
 /** Regex to normalize carriage returns and CR+LF sequences to newlines. */
 const CARRIAGE_RETURN_REGEX = /\r\n|\r/gu;
 /** Regex to match HTML tags. */
-const HTML_TAG_REGEX = /<[^>]*>/gu;
 /** Regex to split strings on whitespace for word counting. */
 const WHITESPACE_SPLIT_REGEX = /\s+/u;
 const HTML_ESCAPE_MAP: Record<string, string> = {
@@ -137,7 +137,16 @@ export function PadString(str: string, length: number, char: string = ' ', padEn
  */
 export function StripHTML(str: string): string {
 	if (typeof str !== 'string') return '';
-	return str.replace(HTML_TAG_REGEX, '');
+	// A scan, because a regular expression takes quadratic time on many unclosed tags
+	let result = '';
+	let from = 0;
+	for (let open = str.indexOf('<'); open !== -1; open = str.indexOf('<', from)) {
+		const close = str.indexOf('>', open + 1);
+		if (close === -1) break;
+		result += str.slice(from, open);
+		from = close + 1;
+	}
+	return result + str.slice(from);
 }
 /**
  * Returns the plural form of a word based on a count.
@@ -223,4 +232,26 @@ export function CountOccurrences(str: string, substr: string): number {
 export function EscapeNewlines(s: string): string {
 	if (typeof s !== 'string') return '';
 	return s.replace(CARRIAGE_RETURN_REGEX, '\n').replace(/\n/gu, '\\n');
+}
+
+/**
+ * Escapes all regex metacharacters in a string so it can be safely embedded as a
+ * literal substring inside a `new RegExp(...)` construction, without any of its
+ * characters being interpreted as regex syntax.
+ *
+ * Escapes: `. * + ? ^ $ { } ( ) | [ ] \`. The hyphen is not escaped, so the result is not safe to
+ * embed inside a character class.
+ *
+ * @param str - The input string
+ * @returns The string with all regex metacharacters escaped, or `''` if `str` is not a string
+ *
+ * @example
+ * ```typescript
+ * EscapeRegExp('a.b*c'); // 'a\\.b\\*c'
+ * new RegExp(`^${EscapeRegExp(userInput)}`);
+ * ```
+ */
+export function EscapeRegExp(str: string): string {
+	if (typeof str !== 'string') return '';
+	return str.replace(REGEXP_ESCAPE_REGEX, '\\$&');
 }

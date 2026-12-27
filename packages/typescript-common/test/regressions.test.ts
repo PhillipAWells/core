@@ -343,7 +343,7 @@ describe('ElapsedTime', () => {
 	])('uses the default label for units missing from custom labels in %s', (format, expected) => {
 		expect(ElapsedTime.Format(61_000, format, { unitLabels: { minute: 'M' } })).toBe(expected);
 	});
-	it('applies maxUnits of 0 in every format', () => expect(ElapsedTime.Format(1000, 'long', { maxUnits: 0 })).toBe(''));
+	it('takes maxUnits 0 as no limit of its own', () => expect(ElapsedTime.Format(1000, 'long', { maxUnits: 0 })).toBe('1 second'));
 });
 
 describe('PadString', () => {

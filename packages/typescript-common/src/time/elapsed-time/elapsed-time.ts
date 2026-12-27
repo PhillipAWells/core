@@ -438,13 +438,16 @@ export class ElapsedTime {
 	Format(format: TTimeElapsedFormats = 'concise', options: Partial<ITimeElapsedFormatOptions> = {}): string {
 		// Ensure all time values are calculated
 		this._calculateTimeValues();
-		let resolvedOptions = { ...options };
-		if (options.maxUnits !== undefined) assertCount(options.maxUnits, 'ElapsedTime maxUnits');
+		const userOptions = { ...options };
+		if (userOptions.maxUnits !== undefined) assertCount(userOptions.maxUnits, 'ElapsedTime maxUnits');
+		// 0 asks for no limit of its own, so the limit of the format applies
+		if (userOptions.maxUnits === 0) delete userOptions.maxUnits;
+		let resolvedOptions = userOptions;
 		// Handle predefined formats
 		const stripped = format.toLowerCase().replace(UNDERSCORE_REGEX, '');
 		const formatKey = Object.prototype.hasOwnProperty.call(FORMAT_ALIASES, stripped) ? FORMAT_ALIASES[stripped]! : stripped;
 		if (Object.prototype.hasOwnProperty.call(FORMATS, formatKey)) {
-			resolvedOptions = { ...FORMATS[formatKey as keyof IFormats], ...options };
+			resolvedOptions = { ...FORMATS[formatKey as keyof IFormats], ...userOptions };
 		}
 		const appliedOptions = ApplyDefaultOptions(resolvedOptions);
 		// Special case for LONG format which needs pluralization

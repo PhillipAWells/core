@@ -36,7 +36,7 @@ export interface ITimeElapsedFormatOptions {
 	negativeValueFormat?: 'Empty' | 'NegativeSign' | 'Parenthesis' | 'Brackets' | undefined;
 	/** Show zero value units in formatter output (default: false) */
 	showZeroValues?: boolean | undefined;
-	/** Maximum number of units to include in formatter output (default: unlimited) */
+	/** Maximum number of units in formatter output; 0 means no limit of its own, so the limit of the format applies */
 	maxUnits?: number | undefined;
 	/** Custom unit labels for formatter */
 	unitLabels?:

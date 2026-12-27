@@ -7,13 +7,13 @@
 
 ## Description
 
-General-purpose TypeScript utility library organized into seven domain modules and four standalone modules. Everything is strongly typed and exported from a single entry point.
+General-purpose TypeScript utility library organized into seven domain modules and a set of standalone modules. Everything is strongly typed and exported from a single entry point.
 
 **Domain modules:** array, enum, error, function, object, string, time
 
-**Standalone modules:** LRU cache, JSON sanitization, Zod schemas, async retry with exponential backoff
+**Standalone modules:** LRU cache, JSON sanitization, Zod schemas, retry and backoff, circuit breaker, single-flight, deadlines, token hashing and CRC-32C, secure URI checks, validation helpers
 
-The package is ESM-only, supports Node.js 22 and later, and ships with full TypeScript declarations and source maps.
+The package is ESM-only, supports Node.js 22 and later, also runs in browsers and mobile JavaScript engines (loading it needs no Node.js globals or modules; hashing strings needs `TextEncoder`), and ships with full TypeScript declarations and source maps.
 
 ## Requirements
 
@@ -21,7 +21,8 @@ The package is ESM-only, supports Node.js 22 and later, and ships with full Type
 - **TypeScript**: optional; the declarations are built with 6.0. `@types/semver` is installed with the package, because the types of `SEMVER_SCHEMA` refer to `semver`
 - **Module system**: ESM (`"type": "module"` — CommonJS is not supported)
 - **Runtime dependencies**: `zod` (`^4.4.3`) and `semver` (`^7.8.1`) are installed automatically; neither is a peer dependency.
-- **Web types**: the declarations use `AbortSignal`, `AbortController` and `setTimeout`, so a TypeScript project needs the `DOM` lib or `@types/node`.
+- **Web types**: the declarations use `AbortSignal`, `AbortController`, `URL` and `setTimeout`, so a TypeScript project needs the `DOM` lib or `@types/node`.
+- **`URL`**: `AssertSecureUri` relies on a standards-compliant `URL`. The one built into React Native is not, so it may need a polyfill.
 
 ## Installation
 
@@ -96,13 +97,13 @@ Every 3.1.1 export is still there, and there are new ones. These behaviours chan
 - `StopwatchEntry` takes an optional fourth argument, the paused time to exclude.
 - `ElapsedTime` `time` is always `H:MM` and `timeWithSeconds` always `H:MM:SS`, with total hours; string labels work with both. `maxUnits` limits the number of fields, `showZeroValues` has no effect on them, and a unit missing from custom labels keeps the clock layout.
 - `long` uses custom labels, and every format keeps its own label for units missing from `unitLabels`.
-- `maxUnits: 0` gives an empty result in `long` too.
+- `maxUnits: 0` means no limit of its own, so the limit of the format applies, instead of giving an empty result.
 
 **Other**
 
 - A delay beyond the timer limit (2^31 - 1 ms, about 24.8 days) is waited out in full by `Sleep`, `Debounce`, `Throttle` and `WithRetry`, instead of ending almost at once. `Sleep(Infinity)` ends only when its signal aborts.
 - `JSON_DATE_SCHEMA` accepts only ISO 8601 dates in the extended format (`2024-01-15`, not `20240115`) and rejects everything else.
-- `GetErrorMessage`, `ObjectSortKeys`, `Sleep` and `Once` gained an optional parameter, so TypeScript no longer accepts them point-free where more arguments are passed, as in `errors.map(GetErrorMessage)`. Write `errors.map((error) => GetErrorMessage(error))`.
+- `GetErrorMessage`, `Slugify`, `ObjectSortKeys`, `Sleep` and `Once` gained an optional parameter, so TypeScript no longer accepts them point-free where more arguments are passed, as in `names.map(Slugify)`. Write `names.map((name) => Slugify(name))`.
 - `LRUCache` evicts an `undefined` key and refreshes an `undefined` value when it is read.
 
 ## Quick Start
@@ -349,6 +350,7 @@ Case conversion, formatting, transformation, validation, and comparison utilitie
 | `Capitalize(value)`                         | function | Uppercases the first character and leaves the rest unchanged. |
 | `CountOccurrences(str, substr)`             | function | Counts non-overlapping occurrences of `substr` in `str`; 0 if either is empty or not a string. |
 | `EscapeHTML(str)`                           | function | Replaces `&`, `<`, `>`, `"`, and `'` with HTML entities.                                        |
+| `EscapeRegExp(str)` | function | Escapes regular expression metacharacters, for use outside character classes. |
 | `EscapeNewlines(s)`                         | function | Replaces CR, LF and CRLF line breaks with a literal `\n`. |
 | `FormatString(template, params)`            | function | Interpolates named or positional placeholders in a template string.                             |
 | `IsBlankString(value)`                      | function | Returns `true` if the value is not a string, is empty or contains only whitespace. |
@@ -359,7 +361,10 @@ Case conversion, formatting, transformation, validation, and comparison utilitie
 | `Pluralize(word, count, plural?)`           | function | Returns the singular or plural form of a word based on `count`.                                 |
 | `ReverseString(input)`                      | function | Reverses the characters in a string.                                                            |
 | `ScreamingSnakeCase(value)`                 | function | Converts a string to SCREAMING_SNAKE_CASE.                                                      |
-| `Slugify(input)`                            | function | Converts a string to a URL-safe slug (lowercase, hyphens, no special characters).               |
+| `Slugify(input, separator?)` | function | A lower-case slug of the ASCII letters and digits of `input`, with words joined by `separator` (default `-`). |
+| `LineSplitter` | class | Splits chunked text into lines: `Push(chunk)` returns the completed lines, `Flush()` the rest. Longer lines than `maxLineLength` (default 8192) are truncated and flagged. |
+| `ILineSplitterOptions` | interface | `{ maxLineLength?: number }` |
+| `ISplitLine` | interface | `{ text: string; truncated: boolean }` |
 | `SnakeCase(value)`                          | function | Converts a string to snake_case.                                                                |
 | `StripHTML(str)`                            | function | Removes all HTML tags from a string.                                                            |
 | `StringEquals(a, b, caseInsensitive?)`      | function | Compares two strings for equality, optionally case-insensitively.                               |
@@ -392,6 +397,31 @@ Value-objects and classes for measuring and formatting durations.
 | `IUnitLabelMap`                             | interface | Maps each `TTimeUnit` to a label string or a function of the value. |
 | `TTimeElapsedFormats`                       | type      | `'concise' \| 'short' \| 'medium' \| 'long' \| 'mostSignificant' \| 'time' \| 'timeWithSeconds'`. `time` is `H:MM` and `timeWithSeconds` is `H:MM:SS`, with total hours. |
 | `TTimeUnit`                                 | type      | `'week' \| 'day' \| 'hour' \| 'minute' \| 'second' \| 'millisecond'`                                                                                 |
+
+---
+
+### Hashing (standalone)
+
+| Symbol | Kind | Description |
+| ------ | ---- | ----------- |
+| `HashToken(token)` | function | SHA-256 of a string as 64 hexadecimal characters, synchronous in any runtime. A plain digest: not a password hash and not a MAC. |
+| `Crc32c(input)` | function | CRC-32C (Castagnoli) checksum of a string (as UTF-8) or `Uint8Array`, as an unsigned 32-bit number. |
+
+---
+
+### Secure URI (standalone)
+
+| Symbol | Kind | Description |
+| ------ | ---- | ----------- |
+| `AssertSecureUri.httpUri(uri, options)` | function | Requires `https:`, or `http:` for localhost. |
+| `AssertSecureUri.wsUri(uri, options)` | function | Requires `wss:`, or `ws:` for localhost. |
+| `AssertSecureUri.uri(uri, options)` | function | Allowed schemes, plaintext policy and, with `blockPrivateHosts`, refusal of non-public IP addresses and of `localhost` names. |
+| `AssertSecureUri.classifyPrivateHost(hostname)` | function | The kind of a non-public IP address or `localhost` name, or `undefined`. |
+| `IAssertSecureUriOptions`, `IPrivateHostDetails`, `TPrivateHostKind` | types | Types of the above. |
+| `AssertSecureUriError` | class | Thrown if a failure callback returns instead of throwing. |
+| `ASSERT_SECURE_URI_ERROR_CODES` | const | Its codes. |
+
+Failures are reported through callbacks, which must throw. `blockPrivateHosts` refuses non-public IP addresses, in any spelling: loopback, private, carrier-grade NAT (`100.64.0.0/10`), link-local, unique-local, multicast, broadcast and reserved ranges, and IPv6 forms that carry one of them (mapped, translated, NAT64, 6to4). It also refuses `localhost` and `*.localhost` (trailing dots included). Other names are never resolved, so a name that resolves to a private address is not refused: this is not a complete protection against server-side request forgery.
 
 ---
 
