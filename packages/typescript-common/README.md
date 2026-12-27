@@ -451,7 +451,7 @@ Value-objects and classes for measuring and formatting durations.
 
 Failures are reported through callbacks, which must throw. A URI longer than 8192 bytes (UTF-8) is reported through `onInvalidUri` without being parsed. `blockPrivateHosts` refuses non-public IP addresses, in any spelling: loopback, private, carrier-grade NAT (`100.64.0.0/10`), link-local, unique-local, multicast, broadcast and reserved ranges (the former IPv6 site-local `fec0::/10` counts as private), and IPv6 forms that carry one of them (mapped, translated, NAT64, 6to4). The IETF protocol block `2001::/23` is reserved too, Teredo (`2001::/32`) included, apart from the assignments in it that are globally reachable. It also refuses `localhost` and `*.localhost` (with or without a trailing dot), and it fails closed: a host that cannot be classified (among them a comma list such as `a.example,10.0.0.1`, any character in a name other than a letter, digit, hyphen or underscore, an empty label as in `a..b`, a bare `xn--` label and a zone identifier with other characters than letters, digits, `.`, `_`, `~` and `-`) and a URI without a host (`mailto:`, `urn:`, `file:///`) are refused through `onPrivateHost`, with the kind `unclassifiable` and an empty `hostname`. Other names are never resolved, so a name that resolves to a private address is not refused: this is not a complete protection against server-side request forgery.
 
-Known difference from the Rust crate `pawells-common`: other invalid punycode, such as the label `xn--a`, is refused there, but here it depends on the `URL` of the runtime and can pass as a public name.
+Known difference from the Rust crate `pawells-common`: some names that break IDNA rules (invalid punycode such as the label `xn--a`, some names mixing in right-to-left labels, and characters newer than the runtime's Unicode data) are refused there, but here the result depends on the `URL` of the runtime and they may be treated as public names. None of them is an address.
 
 ---
 
@@ -515,9 +515,11 @@ All schemas are built with Zod 4, imported from `zod`.
 A half-open probe holds its slot until it settles, so bound a call that may never settle. An abort of the `signal` given to `Execute` records nothing. To count a timeout as a failure, make the function itself reject:
 
 ```typescript
-// Rejects with RetryTimeoutError after 2 s, which the breaker records as a failure
+// Rejects with RetryTimeoutError if loadData takes longer than 2 s, which the breaker records as a failure
 await breaker.Execute(() => WithRetry(() => loadData(), { timeoutMs: 2000, maxRetries: 0 }));
+```
 
+```typescript
 // Gives the call up without recording an outcome, for example when the user cancels
 const controller = new AbortController();
 const message = breaker.Execute(() => nextMessage(), controller.signal);
