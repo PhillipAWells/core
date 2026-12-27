@@ -1,27 +1,41 @@
-const CAMEL_CASE_PATTERN_1 = /(?:^\w|[A-Z]|\b\w)/gu;
-const CAMEL_CASE_PATTERN_2 = /[-_\s]+(?<char>.)?/gu;
+import { splitWords } from '../internal/split-words.js';
+
+/** Lower-cases a word and upper-cases its first character. */
+function titleWord(word: string): string {
+	const first = String.fromCodePoint(word.codePointAt(0)!);
+	// Lower-cased as a whole, so that a final Greek sigma is seen as final
+	return first.toUpperCase() + word.toLowerCase().slice(first.toLowerCase().length);
+}
+
+function wordsOf(value: string): string[] {
+	return typeof value === 'string' ? splitWords(value) : [];
+}
+
 /**
  * Converts a string to camelCase.
  *
+ * The case conversions share one way of finding words, that of the Rust `heck` crate. Anything but an
+ * alphabetic character, digit or combining mark separates words and is dropped. A word also ends
+ * before a capital that follows a lower-case letter, and the last capital of a run starts the next
+ * word when a lower-case letter follows it. Digits stay with the word before them. Unlike `heck`, a
+ * combining mark stays with its letter, so decomposed text splits like composed text.
+ *
  * @param value - The input string
- * @returns The camelCased string
+ * @returns The converted string, or `''` if `value` is not a string
  *
  * @example
  * ```typescript
  * CamelCase('Hello-World'); // 'helloWorld'
- * CamelCase('hello_world'); // 'helloWorld'
+ * CamelCase('HELLO_WORLD'); // 'helloWorld'
+ * CamelCase('HTTPServer'); // 'httpServer'
  * ```
  */
 export function CamelCase(value: string): string {
-	if (typeof value !== 'string') return '';
-	return value
-		.replace(CAMEL_CASE_PATTERN_1, (word, index) => {
-			return index === 0 ? word.toLowerCase() : word.toUpperCase();
-		})
-		.replace(CAMEL_CASE_PATTERN_2, (_, c) => {
-			return c ? c.toUpperCase() : '';
-		});
+	return wordsOf(value)
+		.map((word, index) => (index === 0 ? word.toLowerCase() : titleWord(word)))
+		.join('');
 }
+
 /**
  * Capitalizes the first letter of a string.
  *
@@ -38,71 +52,72 @@ export function Capitalize(value: string): string {
 	if (typeof value !== 'string') return '';
 	return value.charAt(0).toUpperCase() + value.slice(1);
 }
-const KEBAB_CASE_PATTERN_1 = /(?<lower>[a-z])(?<upper>[A-Z])/gu;
-const KEBAB_CASE_PATTERN_2 = /[\s_]+/gu;
+
 /**
  * Converts a string to kebab-case.
  *
+ * Words are split as described in {@link CamelCase}.
+ *
  * @param value - The input string
- * @returns The kebab-cased string
+ * @returns The converted string, or `''` if `value` is not a string
  *
  * @example
  * ```typescript
  * KebabCase('HelloWorld'); // 'hello-world'
- * KebabCase('hello_world'); // 'hello-world'
+ * KebabCase('HTTPServer'); // 'http-server'
  * ```
  */
 export function KebabCase(value: string): string {
-	if (typeof value !== 'string') return '';
-	return value.replace(KEBAB_CASE_PATTERN_1, '$1-$2').replace(KEBAB_CASE_PATTERN_2, '-').toLowerCase();
+	return wordsOf(value)
+		.map((word) => word.toLowerCase())
+		.join('-');
 }
-const PASCAL_CASE_PATTERN_1 = /(?:^\w|[A-Z]|\b\w)/gu;
-const PASCAL_CASE_PATTERN_2 = /[-_\s]+(?<char>.)?/gu;
+
 /**
  * Converts a string to PascalCase.
  *
+ * Words are split as described in {@link CamelCase}.
+ *
  * @param value - The input string
- * @returns The PascalCased string
+ * @returns The converted string, or `''` if `value` is not a string
  *
  * @example
  * ```typescript
  * PascalCase('hello-world'); // 'HelloWorld'
- * PascalCase('hello_world'); // 'HelloWorld'
+ * PascalCase('HTTP_server'); // 'HttpServer'
  * ```
  */
 export function PascalCase(value: string): string {
-	if (typeof value !== 'string') return '';
-	return value
-		.replace(PASCAL_CASE_PATTERN_1, (word) => {
-			return word.toUpperCase();
-		})
-		.replace(PASCAL_CASE_PATTERN_2, (_, c) => {
-			return c ? c.toUpperCase() : '';
-		});
+	return wordsOf(value).map(titleWord).join('');
 }
-const SNAKE_CASE_PATTERN_1 = /(?<lower>[a-z])(?<upper>[A-Z])/gu;
-const SNAKE_CASE_PATTERN_2 = /[\s-]+/gu;
+
 /**
  * Converts a string to snake_case.
  *
+ * Words are split as described in {@link CamelCase}.
+ *
  * @param value - The input string
- * @returns The snake_cased string
+ * @returns The converted string, or `''` if `value` is not a string
  *
  * @example
  * ```typescript
  * SnakeCase('HelloWorld'); // 'hello_world'
- * SnakeCase('hello-world'); // 'hello_world'
+ * SnakeCase('parseHTML5Page'); // 'parse_html5_page'
  * ```
  */
 export function SnakeCase(value: string): string {
-	if (typeof value !== 'string') return '';
-	return value.replace(SNAKE_CASE_PATTERN_1, '$1_$2').replace(SNAKE_CASE_PATTERN_2, '_').toLowerCase();
+	return wordsOf(value)
+		.map((word) => word.toLowerCase())
+		.join('_');
 }
+
 /**
  * Converts a string to SCREAMING_SNAKE_CASE.
  *
+ * Words are split as described in {@link CamelCase}.
+ *
  * @param value - The input string
- * @returns The SCREAMING_SNAKE_CASED string
+ * @returns The converted string, or `''` if `value` is not a string
  *
  * @example
  * ```typescript
@@ -111,5 +126,7 @@ export function SnakeCase(value: string): string {
  * ```
  */
 export function ScreamingSnakeCase(value: string): string {
-	return SnakeCase(value).toUpperCase();
+	return wordsOf(value)
+		.map((word) => word.toUpperCase())
+		.join('_');
 }
