@@ -21,6 +21,7 @@ The package is ESM-only, supports Node.js 22 and later, and ships with full Type
 - **TypeScript**: optional; the declarations are built with 6.0. `@types/semver` is installed with the package, because the types of `SEMVER_SCHEMA` refer to `semver`
 - **Module system**: ESM (`"type": "module"` — CommonJS is not supported)
 - **Runtime dependencies**: `zod` (`^4.4.3`) and `semver` (`^7.8.1`) are installed automatically; neither is a peer dependency.
+- **Web types**: the declarations use `AbortSignal`, `AbortController` and `setTimeout`, so a TypeScript project needs the `DOM` lib or `@types/node`.
 
 ## Installation
 
@@ -36,13 +37,17 @@ Every 3.1.1 export is still there, and there are new ones. These behaviours chan
 
 **Invalid sizes and counts now throw an `Error`.** Negative, fractional, `NaN` or non-number values are rejected for: `ArraySample` `n`, `ArrayChunk` `size`, `ArrayFlatten` `depth`, `LRUCache` `maxSize` (and so `Memoize`, `ObjectFilterCached` and `MapObjectCached` cache sizes), `PadString` `length`, `TruncateString` `maxLength`, `IsInputSafe` `maxLength`, `ElapsedTime` `maxUnits` and padding lengths, and `WithRetry` `maxRetries` (as a rejection). `Infinity` still means no limit.
 
-**Other invalid arguments now throw too.** `ArrayRange` rejects `NaN`. `ElapsedTime` (constructor, `TotalMilliseconds`, `From`, `Format`, `FormatElapsedTime`) rejects `NaN` and infinite milliseconds. `WithRetry` rejects a negative or `NaN` `initialDelay`, `maxDelay` or `backoffMultiplier`, and an infinite `initialDelay` or `backoffMultiplier`.
+**Other invalid arguments now throw too.** `ArrayRange` rejects `NaN`. `ElapsedTime` (constructor, `TotalMilliseconds`, `From`, `Format`, `FormatElapsedTime`) rejects `NaN` and infinite milliseconds. `WithRetry` rejects a negative or `NaN` `initialDelay`, `maxDelay` or `backoffMultiplier`, and an infinite `initialDelay` or `backoffMultiplier`. `Sleep` rejects a negative or `NaN` delay.
 
 **Errors**
 
 - `GetErrorMessage` appends the cause: `'fetch failed (caused by: connect ECONNREFUSED)'`. Cause messages can carry internal detail such as hosts, paths or queries, so do not show the result to end users unchecked; use `error.message` if you only want the outer message.
 - `ObjectClone`, `TransformObject` and `ObjectHash` throw `ObjectUtilsError`, still an `Error`, with a `Code`.
 - `ObjectClone` returns the text of ObjectId-shaped values (with `toHexString()`, or `_bsontype: 'ObjectId'`; plain data with only that field is cloned as an object) instead of throwing.
+
+**Retry**
+
+- `IRetryConfig` takes a type argument for `fallback`, and `onError` receives a `TResolvedRetryConfig`, with every default applied. An option set to `undefined` uses its default.
 
 **Arrays**
 
@@ -60,6 +65,7 @@ Every 3.1.1 export is still there, and there are new ones. These behaviours chan
 - `ObjectHasCircularReference` also looks inside maps and sets.
 - Case-insensitive `StringEquals` compares non-strings as they are instead of throwing a `TypeError`.
 - `WithRetry` never waits longer than `maxDelay`, jitter included.
+- `WithRetry` passes `fn` an `AbortSignal`; 3.x passed no argument. An `fn` with an optional first parameter now receives the signal there, so wrap it: `WithRetry(() => load())`.
 - `SanitizeJsonSchema` removes `__proto__`, `constructor` and `prototype` keys, including schema properties of those names.
 - `ObjectFilterCached`, `MapObjectCached` and `Memoize` no longer share results between different functions, or between values that only look alike as JSON (`NaN` and `null`, a date and its text). The cached variants no longer throw for `bigint` values, and do not cache class instances.
 - An own `__proto__` property is kept as an ordinary property, without changing the prototype, by `MapObject`, `FilterObject`, `ObjectPick`, `ObjectFlatten`, `ObjectInvert`, `ObjectSortKeys` and `ObjectDiff`.
@@ -83,8 +89,9 @@ Every 3.1.1 export is still there, and there are new ones. These behaviours chan
 
 **Other**
 
+- A delay beyond the timer limit (2^31 - 1 ms, about 24.8 days) is waited out in full by `Sleep`, `Debounce`, `Throttle` and `WithRetry`, instead of ending almost at once. `Sleep(Infinity)` ends only when its signal aborts.
 - `JSON_DATE_SCHEMA` accepts only ISO 8601 dates in the extended format (`2024-01-15`, not `20240115`) and rejects everything else.
-- `GetErrorMessage` gained an optional parameter, so TypeScript no longer accepts it point-free where more arguments are passed, as in `errors.map(GetErrorMessage)`. Write `errors.map((error) => GetErrorMessage(error))`.
+- `GetErrorMessage`, `Sleep` and `Once` gained an optional parameter, so TypeScript no longer accepts them point-free where more arguments are passed, as in `errors.map(GetErrorMessage)`. Write `errors.map((error) => GetErrorMessage(error))`.
 - `LRUCache` evicts an `undefined` key and refreshes an `undefined` value when it is read.
 
 ## Quick Start
@@ -252,10 +259,13 @@ Higher-order utilities for controlling function execution.
 | `Compose(...fns)`           | function | Right-to-left function composition. Up to five type-safe overloads; falls back to untyped for more.                                                  |
 | `Debounce<T>(fn, ms)`     | function | Returns a function that calls `fn` once `ms` milliseconds have passed since the last call. It has a `.cancel()` method. |
 | `Memoize<T>(fn, keyFn?, maxCacheSize?)` | function | Caches results in an LRU cache (default size 1000), keyed by `keyFn` or by the arguments, with functions told apart by identity. |
-| `Once<T>(fn)`               | function | Calls `fn` on the first invocation only and returns that result afterwards. If the first call throws, later calls rethrow the same error. |
+| `Once<T>(fn, options?)` | function | Calls `fn` on the first invocation only and returns that result afterwards. If the first call throws, later calls rethrow the same error, unless `retryOnError` is set: then a throw or rejection allows another call, and a thenable result is returned as a `Promise`. |
+| `IOnceOptions` | interface | `{ retryOnError?: boolean }` |
 | `Pipe(...fns)`              | function | Left-to-right function composition. Up to five type-safe overloads.                                                                                  |
-| `Sleep(ms)`                 | function | Returns a `Promise<void>` that resolves after `ms` milliseconds.                                                                                     |
-| `Throttle<T>(fn, ms)`    | function | Calls `fn` at most once per `ms` milliseconds, with one trailing call using the latest arguments. It has no cancel method. |
+| `Sleep(ms, signal?)` | function | Returns a `Promise<void>` that resolves after `ms` milliseconds, or rejects when `signal` aborts. Long delays are waited out in full; `Infinity` waits until aborted. Rejects a negative or `NaN` delay. |
+| `Throttle<T>(fn, ms, options?)` | function | Calls `fn` at most once per `ms` milliseconds, with one trailing call using the latest arguments (`trailing: false` drops it). `cancel()` discards a pending call. |
+| `KeyedThrottle<K, TArgs>(fn, ms, options?)` | function | `Throttle` kept separately per key: the result and `fn` both take `(key, ...args)`; with `cancel(key?)` and `size`. |
+| `IThrottleOptions` | interface | `{ trailing?: boolean }` |
 | `TAnyFunction`              | type     | `(...args: any[]) => any`                                                                                                                            |
 | `TAsyncFunction<T>`         | type     | `(...args: any[]) => Promise<T>`                                                                                                                     |
 | `TConstructorFunction<T>`   | type     | `new (...args: never[]) => T`                                                                                                                        |
@@ -374,7 +384,10 @@ Value-objects and classes for measuring and formatting durations.
 
 | Symbol           | Kind  | Description                                                                                                                                                                                                  |
 | ---------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `LRUCache<K, V>` | class | Fixed-capacity Least Recently Used cache. Both `get()` and `set()` update recency order. `maxSize` is a positive integer or `Infinity`. Do not cache sensitive values such as tokens or PII. |
+| `LRUCache<K, V>` | class | Fixed-capacity Least Recently Used cache: `new LRUCache(maxSize, { ttlMs?, onEvict? })`. `get()` and `set(key, value, ttlMs?)` update recency. Also `has`, `delete`, `clear`, `size`, `peekOldestKey()` and `entries()`. `maxSize` is a positive integer or `Infinity`. Do not cache sensitive values such as tokens or PII. |
+| `ILRUCacheOptions<K, V>` | interface | `ttlMs` is the default lifetime of an entry; `onEvict(key, value)` runs after the cache is updated, on capacity eviction and when an expired entry is removed or overwritten. |
+| `LRUCacheError` | class | Thrown for an invalid `maxSize` or `ttlMs`; `LRUCacheError.Code` lists the codes. |
+| `LRU_CACHE_ERROR_CODES` | const | `INVALID_MAX_SIZE`, `INVALID_TTL` |
 
 ---
 
@@ -408,8 +421,21 @@ All schemas are built with Zod 4, imported from `zod`.
 
 | Symbol                      | Kind      | Description                                                                                                                       |
 | --------------------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `WithRetry<T>(fn, config?)` | function  | Wraps an async function with exponential backoff and ±20% jitter, never waiting longer than `maxDelay`. Default: 3 retries, 1 s initial delay, 30 s cap, ×2 multiplier. |
-| `IRetryConfig`              | interface | Options: `maxRetries`, `initialDelay`, `maxDelay`, `backoffMultiplier`, `onError` (return `false` to abort early).                |
+| `WithRetry<T>(fn, config?)` | function | Retries an async function with backoff and jitter, never waiting longer than `maxDelay`. `fn` receives an `AbortSignal` that aborts when `timeoutMs` passes or `signal` aborts; `signal` in the config stops the attempt, the backoff waits and further retries. Defaults: 3 retries, 1 s initial delay, 30 s cap, ×2 multiplier, ±20% jitter. |
+| `IRetryConfig<T>` | interface | `maxRetries`, `initialDelay`, `maxDelay`, `backoffMultiplier`, `backoffStrategy` (`exponential` or `linear`), `jitterFactor`, `timeoutMs` (per attempt), `fallback` (value or function used once retries are exhausted) and `onError` (return `false` to abort early). |
+| `TResolvedRetryConfig<T>` | type | The configuration passed to `onError`, with defaults applied. |
+| `RetryTimeoutError` | class | An attempt exceeded `timeoutMs` (code `RETRY_ATTEMPT_TIMEOUT`, `TimeoutMs`). |
+| `TRetryTimeoutErrorMetadata` | type | Metadata of `RetryTimeoutError`. |
+| `ComputeBackoffDelay(attempt, options, random?)` | function | The delay before the retry after zero-based `attempt`, with jitter, from 0 to `maxDelay`. |
+| `IBackoffOptions` | interface | `initialDelay`, `maxDelay`, `backoffMultiplier`, `backoffStrategy`, `jitterFactor` |
+| `CircuitBreaker` | class | `Execute(fn)`, `State`, `CanExecute`, `RecordSuccess()`, `RecordFailure()`, `Reset()`. Defaults: opens after 5 failures, half-opens after 30 s, closes after 1 success. Outcomes of calls that started before the circuit last opened or was reset are ignored. |
+| `ICircuitBreakerOptions` | interface | `failureThreshold`, `resetTimeoutMs`, `successThreshold` |
+| `TCircuitState` | type | `'closed' \| 'open' \| 'halfOpen'` |
+| `CircuitOpenError` | class | Thrown by `Execute` while the circuit is open (code `CIRCUIT_OPEN`). |
+| `KeyedInFlightCache<K, V>` | class | Shares one pending promise per key: `Run(key, factory)`, `IsInFlight(key)`, `Delete(key)`. With `persistSuccess`, successful results stay cached. |
+| `IKeyedInFlightCacheOptions` | interface | `{ persistSuccess?: boolean }` |
+| `RunWithCompositeDeadline(config)` | function | An `AbortController` that aborts after `min(perAttemptTimeoutMs × maxAttempts + 500, maxTotalBudgetMs)`, with `cleanup()`. Pass `overallController.signal` to `WithRetry` as `signal` to enforce it. |
+| `TRunWithCompositeDeadlineConfig` | interface | `perAttemptTimeoutMs`, `maxAttempts`, `maxTotalBudgetMs` |
 
 ## Development
 

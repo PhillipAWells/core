@@ -384,7 +384,6 @@ describe('WithRetry delays', () => {
 	});
 	it.each([
 		['with jitter', { initialDelay: 1000, maxDelay: 1000 }, 1000],
-		['beyond the timer range', { initialDelay: 1e12, maxDelay: Infinity }, 2 ** 31 - 1],
 		['with no initial delay', { initialDelay: 0, backoffMultiplier: 1e308 }, 0],
 	])('stays within the limit %s', async (_name, config, expected) => {
 		vi.spyOn(Math, 'random').mockReturnValue(1);
@@ -392,6 +391,14 @@ describe('WithRetry delays', () => {
 		await expect(WithRetry(() => Promise.reject(new Error('x')), { ...config, maxRetries: 3 })).rejects.toThrow('x');
 		expect(timer.mock.calls.at(-1)![1]).toBe(expected);
 	});
+	it('splits a delay beyond the timer range instead of shortening it', async () => {
+		const timer = vi.spyOn(globalThis, 'setTimeout').mockImplementation(((done: () => void) => done()) as never);
+		await expect(
+			WithRetry(() => Promise.reject(new Error('x')), { initialDelay: 2 ** 32, maxDelay: Infinity, maxRetries: 1, jitterFactor: 0 }),
+		).rejects.toThrow('x');
+		expect(timer.mock.calls.map((call) => call[1])).toEqual([2 ** 31 - 1, 2 ** 31 - 1, 2]);
+	});
+
 	it.each([
 		{ initialDelay: -1 },
 		{ initialDelay: Number.NaN },

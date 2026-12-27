@@ -10,4 +10,8 @@ export * from './time/index.js';
 export * from './array/iterators.js';
 export * from './json.sanitization.js';
 export * from './zod-util.js';
+export * from './backoff.js';
+export * from './circuit-breaker.js';
 export * from './retry.js';
+export * from './single-flight.js';
+export * from './composite-deadline.js';
