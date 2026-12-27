@@ -1,0 +1,19 @@
+# >>> baseline
+# Editors and OS
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
+
+# Secrets and logs
+.env*
+!.env.example
+*.log
+
+# git-cliff action output
+git-cliff/
+
+# Rust build output
+target/
+# <<< baseline

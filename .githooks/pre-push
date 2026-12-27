@@ -1,0 +1,12 @@
+#!/bin/sh
+set -eu
+
+cd "$(git rev-parse --show-toplevel)"
+
+changes=$(git status --porcelain)
+if [ -n "$changes" ]; then
+  printf 'pre-push: the working tree is not clean:\n%s\n' "$changes" >&2
+  exit 1
+fi
+
+exec sh scripts/check.sh
