@@ -569,9 +569,9 @@ describe('AssertSecureUri', () => {
 			},
 		);
 
-		it('should not classify other DNS names or malformed IPv4 text', () => {
+		it('should not classify other DNS names, and fail closed for malformed IPv4 text', () => {
 			expect(AssertSecureUri.classifyPrivateHost('example.com')).toBeUndefined();
-			expect(AssertSecureUri.classifyPrivateHost('10.0.0.256')).toBeUndefined();
+			expect(AssertSecureUri.classifyPrivateHost('10.0.0.256')).toEqual({ hostname: '', kind: 'unclassifiable' });
 			// The short form of 10.0.0.0
 			expect(AssertSecureUri.classifyPrivateHost('10.0.0')?.kind).toBe('private');
 		});
@@ -593,7 +593,11 @@ describe('AssertSecureUri', () => {
 			expect(AssertSecureUri.classifyPrivateHost('[2606:4700:85a3:8d3:1319:8a2e:370:7348]')).toBeUndefined();
 		});
 
-		it.each(['[fec0::1]', '[fbff::1]'])('should classify %s, outside global unicast, as reserved', (hostname) => {
+		it('should classify the former site-local [fec0::1] as private', () => {
+			expect(kindOf('[fec0::1]')).toBe('private');
+		});
+
+		it.each(['[fbff::1]'])('should classify %s, outside global unicast, as reserved', (hostname) => {
 			expect(kindOf(hostname)).toBe('reserved');
 		});
 

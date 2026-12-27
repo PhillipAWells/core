@@ -3,7 +3,7 @@
 use url::Url;
 
 use crate::uri::error::UriError;
-use crate::uri::host::{self, PrivateHost};
+use crate::uri::host::{self, HostClass, PrivateHost};
 use crate::uri::web::parse;
 
 /// A caller-defined URI policy for [`secure_uri`].
@@ -29,7 +29,8 @@ pub struct UriPolicy {
     /// Accept plaintext schemes. There is no localhost exemption: with this unset, plaintext is
     /// rejected for every host. Default: `false`.
     pub allow_plaintext: bool,
-    /// Reject hosts that are private, loopback, link-local, unspecified or reserved IP addresses,
+    /// Reject hosts that are IP addresses with a [`HostClass`](crate::uri::HostClass) (that is,
+    /// not public: loopback, private, shared, link-local, reserved and so on),
     /// the `localhost` names (`localhost`, `*.localhost`, either with one trailing dot), and hosts
     /// that cannot be classified (SSRF protection). This neither forces HTTPS nor resolves names,
     /// so any other DNS name passes even if it resolves (or is rebound) to a private address.
@@ -127,8 +128,8 @@ fn without_colon(entry: &str) -> &str {
 /// 2. the scheme is in `allowed_schemes` ([`UriError::DisallowedScheme`]);
 /// 3. the scheme is not a plaintext scheme, unless `allow_plaintext` ([`UriError::Insecure`]);
 /// 4. only when `block_private_hosts` is set, the URI has a non-empty host
-///    ([`UriError::MissingHost`]) and the host is not private, loopback, link-local, unspecified,
-///    reserved, multicast, a `localhost` name or unclassifiable ([`UriError::PrivateHost`]).
+///    ([`UriError::MissingHost`]) and the host has no [`HostClass`](crate::uri::HostClass): it is
+///    not a non-public address, a `localhost` name or unclassifiable ([`UriError::PrivateHost`]).
 ///    Without the block, a URI without a host (`mailto:`, `urn:`) passes.
 ///
 /// Hosts are classified as parsed addresses (see [`classify_host`](crate::uri::classify_host)), and
@@ -196,8 +197,13 @@ pub fn secure_uri(uri: &str, policy: &UriPolicy) -> Result<Url, UriError> {
         && let Some(parsed) = url.host()
         && let Some((class, embedded_ipv4)) = host::classify(&parsed)
     {
+        // An unclassifiable host is not repeated: it may hold something that is not a host.
+        let hostname = match class {
+            HostClass::Unclassifiable => String::new(),
+            _ => url.host_str().unwrap_or_default().to_owned(),
+        };
         return Err(UriError::PrivateHost(PrivateHost {
-            hostname: url.host_str().unwrap_or_default().to_owned(),
+            hostname,
             class,
             embedded_ipv4,
         }));
@@ -211,7 +217,6 @@ mod tests {
     use std::net::Ipv4Addr;
 
     use super::*;
-    use crate::uri::host::HostClass;
 
     fn blocking() -> UriPolicy {
         UriPolicy::default().with_block_private_hosts(true)
@@ -433,12 +438,33 @@ mod tests {
             ("https://[2002:7f00:1::]/", HostClass::Loopback),
             ("https://[::127.0.0.1]/", HostClass::Loopback),
             ("https://[fec0::1]/", HostClass::Private),
-            ("https://100.100.100.200/", HostClass::Reserved),
+            ("https://100.100.100.200/", HostClass::Shared),
+            ("https://255.255.255.255/", HostClass::Broadcast),
+            ("https://[5f00::1]/", HostClass::Reserved),
+            ("https://[64:ff9b:1::808:808]/", HostClass::Reserved),
+            ("https://[::8.8.8.8]/", HostClass::Reserved),
+            ("https://192.88.99.1/", HostClass::Reserved),
         ] {
             assert_eq!(private_class(uri, &blocking()), Some(class), "{uri}");
         }
         assert!(secure_uri("https://[64:ff9b::808:808]/", &blocking()).is_ok());
         assert!(secure_uri("https://8.8.8.8/", &blocking()).is_ok());
+    }
+
+    #[test]
+    fn unclassifiable_hosts_are_blocked_without_being_repeated() {
+        let policy = blocking().with_allowed_schemes(["https", "nats"]);
+        for uri in [
+            "nats://10.0.0.1,example.com",
+            "https://a..b/",
+            "nats://localhost..:4222",
+        ] {
+            let Err(UriError::PrivateHost(host)) = secure_uri(uri, &policy) else {
+                panic!("{uri} is not blocked");
+            };
+            assert_eq!(host.class, HostClass::Unclassifiable, "{uri}");
+            assert!(host.hostname.is_empty(), "{uri}");
+        }
     }
 
     #[test]

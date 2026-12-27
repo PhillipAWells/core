@@ -24,18 +24,27 @@ pub enum HostClass {
     UniqueLocal,
     /// IPv4 `0.0.0.0/8` or IPv6 `::`; routes to the local host on most platforms.
     Unspecified,
-    /// IPv4 ranges reserved for special use that are not publicly routable: `100.64.0.0/10`
-    /// (shared address space, which includes cloud metadata addresses), `192.0.0.0/24` (IETF
-    /// protocol assignments), `192.0.2.0/24`, `198.51.100.0/24` and `203.0.113.0/24`
-    /// (documentation), `198.18.0.0/15` (benchmarking) and `240.0.0.0/4` (reserved, including the
-    /// broadcast address); IPv6 `2001:db8::/32` (documentation) and `100::/64` (discard-only).
+    /// Any other address that is not on the public internet. IPv4: `192.0.0.0/24` (IETF protocol
+    /// assignments, except the public anycast addresses `192.0.0.9` and `192.0.0.10`),
+    /// `192.0.2.0/24`, `198.51.100.0/24` and `203.0.113.0/24` (documentation), `192.88.99.0/24`
+    /// (former 6to4 relays), `198.18.0.0/15` (benchmarking) and `240.0.0.0/4` (bar the broadcast
+    /// address). IPv6: every address outside `2000::/3` that has no other class, `2001:db8::/32`
+    /// and `3fff::/20` (documentation), and `2001::/23` (IETF protocol assignments, including
+    /// `2001:2::/48` benchmarking and Teredo, `2001::/32`) except its globally reachable sub-allocations.
     Reserved,
     /// IPv4 `224.0.0.0/4` or IPv6 `ff00::/8`: group addresses, never a single public server.
     Multicast,
     /// Input that does not parse as a host: a malformed bracketed IPv6 literal, text that is not a
-    /// valid host, or an opaque host the URL host parser rejects. It is reported rather than
+    /// valid host, an opaque host the URL host parser rejects, or a name that cannot be a host name
+    /// (a character other than letters, digits, `-`, `_` and `.` after percent-decoding and IDNA
+    /// processing, or an empty label other than one trailing dot). It is reported rather than
     /// ignored so callers fail closed instead of letting an address they cannot classify through.
     Unclassifiable,
+    /// IPv4 `100.64.0.0/10`: shared address space (carrier-grade NAT), which includes some cloud
+    /// metadata addresses.
+    Shared,
+    /// IPv4 `255.255.255.255`, the limited broadcast address.
+    Broadcast,
 }
 
 impl fmt::Display for HostClass {
@@ -49,6 +58,8 @@ impl fmt::Display for HostClass {
             Self::Reserved => "reserved",
             Self::Multicast => "multicast",
             Self::Unclassifiable => "unclassifiable",
+            Self::Shared => "shared",
+            Self::Broadcast => "broadcast",
         })
     }
 }
@@ -62,16 +73,16 @@ impl fmt::Display for HostClass {
 pub struct PrivateHost {
     /// The hostname as passed to [`classify_private_host`] (with the zone identifier of a bracketed
     /// IPv6 literal removed), or the normalised form from `Url::host_str` when produced by
-    /// [`secure_uri`](crate::uri::secure_uri); IPv6 literals keep their brackets. Empty when
-    /// [`classify_private_host`] returns [`HostClass::Unclassifiable`]: input that does not parse
-    /// as a host is never echoed, because it may carry userinfo or other secrets.
+    /// [`secure_uri`](crate::uri::secure_uri); IPv6 literals keep their brackets. Empty when the
+    /// class is [`HostClass::Unclassifiable`]: such input is never echoed, because it may carry
+    /// userinfo or other secrets.
     pub hostname: String,
     /// Which non-public category the host falls into.
     pub class: HostClass,
     /// For an IPv6 address that embeds an IPv4 address only: the embedded IPv4 address that was
     /// classified. The embedding forms are IPv4-mapped (`::ffff:0:0/96`), IPv4-translated (SIIT,
-    /// `::ffff:0:0:0/96`), IPv4-compatible (`::/96`), NAT64 (`64:ff9b::/96` and `64:ff9b:1::/48`,
-    /// both read as a `/96` prefix) and 6to4 (`2002::/16`).
+    /// `::ffff:0:0:0/96`), IPv4-compatible (`::/96`), well-known NAT64 (`64:ff9b::/96`) and 6to4
+    /// (`2002::/16`).
     pub embedded_ipv4: Option<Ipv4Addr>,
 }
 
@@ -96,22 +107,53 @@ impl fmt::Display for PrivateHost {
 /// A class plus the embedded IPv4 address, when the class came from an IPv6 address that embeds one.
 pub(crate) type Classified = (HostClass, Option<Ipv4Addr>);
 
-/// Whether the address is in a reserved or shared range. The std helpers for these ranges
-/// (`is_shared`, `is_benchmarking`, `is_reserved`) are unstable, so the ranges are explicit.
+/// Whether the address is in the shared address space `100.64.0.0/10`. `Ipv4Addr::is_shared` is
+/// unstable, so the range is explicit.
+fn is_shared_v4(ip: Ipv4Addr) -> bool {
+    let [a, b, ..] = ip.octets();
+    a == 100 && b & 0xc0 == 64
+}
+
+/// Whether the address is in a reserved range. The std helpers for these ranges
+/// (`is_benchmarking`, `is_reserved`) are unstable, so the ranges are explicit.
 fn is_reserved_v4(ip: Ipv4Addr) -> bool {
-    let [a, b, c, _] = ip.octets();
-    (a == 100 && b & 0xc0 == 64)
-        || (a == 192 && b == 0 && (c == 0 || c == 2))
+    let [a, b, c, d] = ip.octets();
+    // `192.0.0.9` and `192.0.0.10` are globally reachable anycast addresses inside `192.0.0.0/24`.
+    (a == 192 && b == 0 && c == 0 && d != 9 && d != 10)
+        || (a == 192 && b == 0 && c == 2)
+        || (a == 192 && b == 88 && c == 99)
         || (a == 198 && b == 51 && c == 100)
         || (a == 203 && b == 0 && c == 113)
         || (a == 198 && b & 0xfe == 18)
         || a >= 240
 }
 
-/// Whether the address is IPv6 documentation (`2001:db8::/32`) or discard-only (`100::/64`).
-/// `Ipv6Addr::is_documentation` and `is_benchmarking` are unstable, so the ranges are explicit.
+/// Whether an address that has no other class is not public: everything outside global unicast
+/// (`2000::/3`), and within it documentation (`2001:db8::/32`, `3fff::/20`) and the IETF protocol
+/// assignments (`2001::/23`, see [`is_reserved_ietf_v6`]). `Ipv6Addr::is_documentation` is
+/// unstable, so the ranges are explicit.
 fn is_reserved_v6(ip: Ipv6Addr) -> bool {
-    matches!(ip.segments(), [0x2001, 0x0db8, ..] | [0x0100, 0, 0, 0, ..])
+    let [a, b, ..] = ip.segments();
+    a & 0xe000 != 0x2000
+        || (a == 0x2001 && b == 0x0db8)
+        || (a == 0x3fff && b & 0xf000 == 0)
+        || is_reserved_ietf_v6(ip)
+}
+
+/// Whether the address is in `2001::/23` (which holds Teredo, `2001::/32`) and not in one of the
+/// sub-allocations the IANA special-purpose address registry lists as
+/// globally reachable (`2001:1::1`, `2001:1::2`, `2001:1::3`, `2001:3::/32`, `2001:4:112::/48`,
+/// `2001:20::/28` and `2001:30::/28`).
+fn is_reserved_ietf_v6(ip: Ipv6Addr) -> bool {
+    let [a, b, c, d, e, f, g, h] = ip.segments();
+    if a != 0x2001 || b >= 0x0200 {
+        return false;
+    }
+    let public = (b == 1 && [c, d, e, f, g] == [0; 5] && (1..=3).contains(&h))
+        || b == 3
+        || (b == 4 && c == 0x0112)
+        || (0x0020..=0x003f).contains(&b);
+    !public
 }
 
 fn classify_v4(ip: Ipv4Addr) -> Option<HostClass> {
@@ -126,6 +168,10 @@ fn classify_v4(ip: Ipv4Addr) -> Option<HostClass> {
         Some(HostClass::Unspecified)
     } else if ip.is_multicast() {
         Some(HostClass::Multicast)
+    } else if is_shared_v4(ip) {
+        Some(HostClass::Shared)
+    } else if ip.is_broadcast() {
+        Some(HostClass::Broadcast)
     } else if is_reserved_v4(ip) {
         Some(HostClass::Reserved)
     } else {
@@ -137,29 +183,31 @@ fn ipv4_from_segments(high: u16, low: u16) -> Ipv4Addr {
     Ipv4Addr::from((u32::from(high) << 16) | u32::from(low))
 }
 
-/// The IPv4 address embedded in the IPv6 forms that carry one besides IPv4-mapped: NAT64
-/// (`64:ff9b::/96`, `64:ff9b:1::/48`), SIIT IPv4-translated (`::ffff:0:0:0/96`), 6to4
-/// (`2002::/16`) and IPv4-compatible (`::/96`). Teredo is not decoded.
-///
-/// The NAT64 local-use prefix `64:ff9b:1::/48` may be deployed with any RFC 6052 prefix length
-/// from 48 to 96, and the address alone does not say which. It is read as a `/96` prefix (low 32
-/// bits), the length the well-known prefix uses; an embedding under a shorter prefix is not
-/// decoded.
+/// The IPv4 address that a translator or relay turns the IPv6 address back into, for the forms
+/// besides IPv4-mapped: well-known NAT64 (`64:ff9b::/96`), SIIT IPv4-translated
+/// (`::ffff:0:0:0/96`) and 6to4 (`2002::/16`). Teredo is not decoded (it is reserved as a
+/// whole), and neither is the NAT64 local-use prefix `64:ff9b:1::/48`, which is reserved as a
+/// whole.
 fn embedded_ipv4(ip: Ipv6Addr) -> Option<Ipv4Addr> {
     let [a, b, c, d, e, f, g, h] = ip.segments();
     let low = ipv4_from_segments(g, h);
-    if a == 0x64 && b == 0xff9b && (c == 1 || [c, d, e, f] == [0; 4]) {
+    if a == 0x64 && b == 0xff9b && [c, d, e, f] == [0; 4] {
         Some(low)
     } else if [a, b, c, d] == [0; 4] && e == 0xffff && f == 0 {
         // SIIT IPv4-translated address (RFC 2765, RFC 6145).
         Some(low)
     } else if a == 0x2002 {
         Some(ipv4_from_segments(b, c))
-    } else if [a, b, c, d, e, f] == [0; 6] {
-        Some(low)
     } else {
         None
     }
+}
+
+/// The IPv4 address of an IPv4-compatible (`::/96`) address. The form is deprecated, so such an
+/// address is never public, whatever it carries.
+fn ipv4_compatible(ip: Ipv6Addr) -> Option<Ipv4Addr> {
+    let [a, b, c, d, e, f, g, h] = ip.segments();
+    ([a, b, c, d, e, f] == [0; 6]).then(|| ipv4_from_segments(g, h))
 }
 
 /// The first 16-bit segment of `ip`.
@@ -175,6 +223,9 @@ fn classify_v6(ip: Ipv6Addr) -> Option<Classified> {
         Some((HostClass::Unspecified, None))
     } else if let Some(embedded) = ip.to_ipv4_mapped().or_else(|| embedded_ipv4(ip)) {
         classify_v4(embedded).map(|class| (class, Some(embedded)))
+    } else if let Some(embedded) = ipv4_compatible(ip) {
+        let class = classify_v4(embedded).unwrap_or(HostClass::Reserved);
+        Some((class, Some(embedded)))
     } else if ip.is_unique_local() {
         Some((HostClass::UniqueLocal, None))
     } else if ip.is_unicast_link_local() {
@@ -203,7 +254,8 @@ fn classify_ip(ip: IpAddr) -> Option<Classified> {
 /// (`nats://0x7f.1`) keeps the spelling it was written with, and a system resolver reads it as an
 /// address. The name is therefore parsed the way a special-scheme host is, which normalises every
 /// IPv4 spelling (`0x7f.1`, `2130706433`, `127.1`), and classified when that yields an address.
-/// A name that does not parse that way (`127.0.0.1%00`) is unclassifiable, so it fails closed.
+/// A name that does not parse that way (`127.0.0.1%00`), or that parses to something that cannot
+/// be a host name (see [`is_host_name`]), is unclassifiable, so it fails closed.
 /// The `localhost` names are loopback (see [`is_localhost_name`]). An empty name is a URI without a
 /// host and has no class.
 fn classify_domain(name: &str) -> Option<Classified> {
@@ -216,10 +268,19 @@ fn classify_domain(name: &str) -> Option<Classified> {
 /// Classifies `name` as `Host::parse` would read it. A [plain DNS name](is_plain_dns_name) is
 /// classified directly, since parsing it again yields the same name; anything else is parsed.
 fn classify_name(name: &str) -> Option<Classified> {
+    if name.contains(is_padding) {
+        return Some((HostClass::Unclassifiable, None));
+    }
     if is_plain_dns_name(name) {
         return is_localhost_name(name).then_some((HostClass::Loopback, None));
     }
     classify_parsed(Host::parse(name))
+}
+
+/// Whether `c` is whitespace, a control character or U+FEFF. No host has one, but IDNA processing
+/// drops U+FEFF and would read the padded text as the host without it.
+fn is_padding(c: char) -> bool {
+    c.is_whitespace() || c.is_control() || c == '\u{feff}'
 }
 
 /// Whether `Host::parse` is known to return `name` as a domain without changing more than its
@@ -263,15 +324,32 @@ fn is_number_label(label: &str) -> bool {
 }
 
 /// Classifies the result of `Host::parse`: an address by its class, a `localhost` name as
-/// loopback, any other name as nothing, and a parse failure as unclassifiable.
+/// loopback, any other host name as nothing, and a parse failure or a name that cannot be a host
+/// name as unclassifiable.
 fn classify_parsed(parsed: Result<Host<String>, url::ParseError>) -> Option<Classified> {
     match parsed {
         Ok(Host::Ipv4(ip)) => classify_ip(IpAddr::V4(ip)),
         Ok(Host::Ipv6(ip)) => classify_ip(IpAddr::V6(ip)),
+        Ok(Host::Domain(name)) if !is_host_name(&name) => Some((HostClass::Unclassifiable, None)),
         Ok(Host::Domain(name)) if is_localhost_name(&name) => Some((HostClass::Loopback, None)),
         Ok(Host::Domain(_)) => None,
         Err(_) => Some((HostClass::Unclassifiable, None)),
     }
+}
+
+/// Whether a parsed domain can be a host name: non-empty labels, with at most one trailing dot, of
+/// ASCII letters, digits, hyphens and underscores. The URL host parser also lets through
+/// punctuation such as `,` and `;`, which a client may read as a list of several hosts.
+fn is_host_name(name: &str) -> bool {
+    name.strip_suffix('.')
+        .unwrap_or(name)
+        .split('.')
+        .all(|label| {
+            !label.is_empty()
+                && label
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+        })
 }
 
 /// Whether a DNS name is `localhost` or a name under it, with at most one trailing dot, compared
@@ -303,8 +381,9 @@ pub(crate) fn classify(host: &Host<&str>) -> Option<Classified> {
 /// Returns `None` for public addresses and for DNS names other than `localhost`, a name under it
 /// (`api.localhost`) and either with a trailing dot, which are [`HostClass::Loopback`] (RFC 6761).
 /// Names are never resolved, so any other name passes even when it resolves to a private address
-/// (including by DNS rebinding). An IPv6 address that embeds an IPv4 address (IPv4-mapped, IPv4-compatible, NAT64,
-/// 6to4) is classified by that IPv4 address. An opaque `Domain` that does not parse as a host is
+/// (including by DNS rebinding). An IPv6 address that embeds an IPv4 address (IPv4-mapped,
+/// IPv4-translated, well-known NAT64, 6to4) is classified by that IPv4 address; an IPv4-compatible
+/// one too, except that it is [`HostClass::Reserved`] when that address is public. An opaque `Domain` that does not parse as a host is
 /// [`HostClass::Unclassifiable`].
 ///
 /// ```
@@ -323,16 +402,28 @@ pub fn classify_host(host: &Host<&str>) -> Option<HostClass> {
     classify(host).map(|(class, _)| class)
 }
 
+/// Whether `zone` is a zone identifier: at least one ASCII letter, digit, `.`, `_`, `~` or `-`, and
+/// nothing else, so that no other host can hide behind the `%`.
+fn is_zone_identifier(zone: &str) -> bool {
+    !zone.is_empty()
+        && zone
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'~' | b'-'))
+}
+
 /// Classifies a URL hostname string, such as `Url::host_str` returns (IPv6 literals bracketed).
 ///
-/// Returns `None` only for public addresses and valid DNS names other than the `localhost` names
+/// Returns `None` only for public addresses and valid host names other than the `localhost` names
 /// (`localhost`, `*.localhost`, either with one trailing dot), which are [`HostClass::Loopback`].
 /// Names are never resolved. A bracketed IPv6 literal is parsed with a zone identifier
-/// (`[fe80::1%eth0]`) ignored and left out of [`PrivateHost::hostname`]. Any other input is read the way a URL host is read, so `0x7f.1`,
+/// (`[fe80::1%eth0]`: ASCII letters, digits, `.`, `_`, `~` and `-`) ignored and left out of
+/// [`PrivateHost::hostname`]; any other text after the `%` is unclassifiable. Any other input is
+/// read the way a URL host is read, so `0x7f.1`,
 /// `2130706433` and `10.0.0` classify as the IPv4 addresses they denote. Input that does not parse
 /// as a host fails closed as [`HostClass::Unclassifiable`]: an empty string, an unbracketed IPv6
 /// address (`::1`), a host with a port (`127.0.0.1:8080`, `[::1]:8080`), an unterminated bracket
-/// (`[::1`), padded input (`127.0.0.1 `) and a malformed literal. The input must be a hostname
+/// (`[::1`), input holding whitespace, a control character or U+FEFF (`127.0.0.1 `), a name with a character a host name cannot have
+/// (`a,b`) or an empty label (`a..b`), and a malformed literal. The input must be a hostname
 /// alone, not a URL or an authority. An unclassifiable result has an empty
 /// [`PrivateHost::hostname`], so input that may carry userinfo is never echoed.
 ///
@@ -353,14 +444,15 @@ pub fn classify_private_host(hostname: &str) -> Option<PrivateHost> {
         .strip_prefix('[')
         .and_then(|rest| rest.strip_suffix(']'))
     {
-        let address = inner
-            .split_once('%')
-            .map_or(inner, |(address, _zone)| address);
+        let (address, zone) = match inner.split_once('%') {
+            Some((address, zone)) => (address, Some(zone)),
+            None => (inner, None),
+        };
         // `[` + address + `]`, without the zone identifier.
         shown = hostname.get(..address.len() + 1).unwrap_or_default();
         match address.parse::<Ipv6Addr>() {
-            Ok(ip) => classify_v6(ip),
-            Err(_) => unclassifiable,
+            Ok(ip) if zone.is_none_or(is_zone_identifier) => classify_v6(ip),
+            _ => unclassifiable,
         }
     } else {
         classify_name(hostname)
@@ -410,6 +502,8 @@ mod tests {
             "172.15.0.1",
             "172.32.0.1",
             "192.169.0.1",
+            "192.0.0.9",
+            "192.0.0.10",
             "169.253.0.1",
             "1.1.1.1",
             "11.0.0.1",
@@ -427,7 +521,8 @@ mod tests {
             "notlocalhost",
             "xlocalhost",
             "localhostx",
-            "localhost..",
+            "example.com.",
+            "xn--nxasmq6b.example",
         ] {
             assert_eq!(class_of(host), None, "{host}");
         }
@@ -477,14 +572,69 @@ mod tests {
     }
 
     #[test]
+    fn names_that_cannot_be_host_names_fail_closed() {
+        for host in [
+            "10.0.0.1,example.com",
+            "a;b",
+            "a*b",
+            "a(b)",
+            "a%2Cb",
+            "127.0.0.1..",
+            ".localhost",
+            "localhost..",
+            "a..b",
+            ".a",
+            ".",
+        ] {
+            assert_eq!(class_of(host), Some(HostClass::Unclassifiable), "{host:?}");
+            assert_eq!(
+                classify_host(&Host::Domain(host)),
+                Some(HostClass::Unclassifiable),
+                "{host:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn padded_input_fails_closed() {
+        for host in [
+            "\u{feff}127.0.0.1",
+            "\u{feff}example.com",
+            "example.com\u{feff}",
+            "\u{a0}example.com",
+            "\u{3000}example.com",
+            "\u{feff}[::1]",
+        ] {
+            assert_eq!(class_of(host), Some(HostClass::Unclassifiable), "{host:?}");
+        }
+    }
+
+    #[test]
+    fn only_a_well_formed_zone_identifier_is_ignored() {
+        for host in ["[fe80::1%eth0]", "[fe80::1%25en-1.2_~]", "[fe80::1%3]"] {
+            assert_eq!(class_of(host), Some(HostClass::LinkLocal), "{host}");
+        }
+        for host in [
+            "[fe80::1%]",
+            "[2606:4700:4700::1111%]:80,[::1]",
+            "[2606:4700:4700::1111%a]b]",
+            "[fe80::1%a b]",
+            "[fe80::1%a%b]",
+            "[fe80::1%\u{e9}]",
+        ] {
+            assert_eq!(class_of(host), Some(HostClass::Unclassifiable), "{host}");
+        }
+    }
+
+    #[test]
     fn classifies_reserved_ipv4_range_boundaries() {
         // (first address, last address, one below, one above)
         for (first, last, below, above) in [
             (
-                "100.64.0.0",
-                "100.127.255.255",
-                "100.63.255.255",
-                "100.128.0.0",
+                "192.88.99.0",
+                "192.88.99.255",
+                "192.88.98.255",
+                "192.88.100.0",
             ),
             ("192.0.0.0", "192.0.0.255", "191.255.255.255", "192.0.1.0"),
             ("192.0.2.0", "192.0.2.255", "192.0.1.255", "192.0.3.0"),
@@ -506,28 +656,31 @@ mod tests {
                 "198.17.255.255",
                 "198.20.0.1",
             ),
-            (
-                "240.0.0.0",
-                "255.255.255.255",
-                "239.255.255.255",
-                "255.255.255.255",
-            ),
         ] {
             assert_eq!(class_of(first), Some(HostClass::Reserved), "{first}");
             assert_eq!(class_of(last), Some(HostClass::Reserved), "{last}");
-            if below == "239.255.255.255" {
-                // The top of `224.0.0.0/4`, directly below `240.0.0.0/4`.
-                assert_eq!(class_of(below), Some(HostClass::Multicast), "{below}");
-            } else {
-                assert_eq!(class_of(below), None, "{below}");
-            }
-            if above != "255.255.255.255" {
-                assert_eq!(class_of(above), None, "{above}");
-            }
+            assert_eq!(class_of(below), None, "{below}");
+            assert_eq!(class_of(above), None, "{above}");
         }
-        assert_eq!(class_of("100.100.100.200"), Some(HostClass::Reserved));
-        assert_eq!(class_of("255.255.255.255"), Some(HostClass::Reserved));
-        assert_eq!(class_of("198.20.0.1"), None);
+        // `240.0.0.0/4` sits directly above multicast and ends below the broadcast address.
+        assert_eq!(class_of("239.255.255.255"), Some(HostClass::Multicast));
+        assert_eq!(class_of("240.0.0.0"), Some(HostClass::Reserved));
+        assert_eq!(class_of("255.255.255.254"), Some(HostClass::Reserved));
+        for host in ["192.0.0.8", "192.0.0.11"] {
+            assert_eq!(class_of(host), Some(HostClass::Reserved), "{host}");
+        }
+    }
+
+    #[test]
+    fn classifies_shared_and_broadcast_ipv4() {
+        for host in ["100.64.0.0", "100.100.100.200", "100.127.255.255"] {
+            assert_eq!(class_of(host), Some(HostClass::Shared), "{host}");
+        }
+        assert_eq!(class_of("100.63.255.255"), None);
+        assert_eq!(class_of("100.128.0.0"), None);
+        assert_eq!(class_of("255.255.255.255"), Some(HostClass::Broadcast));
+        assert_eq!(HostClass::Shared.to_string(), "shared");
+        assert_eq!(HostClass::Broadcast.to_string(), "broadcast");
     }
 
     #[test]
@@ -549,16 +702,6 @@ mod tests {
                 Ipv4Addr::new(10, 0, 0, 1),
             ),
             (
-                "[64:ff9b:1::a00:1]",
-                HostClass::Private,
-                Ipv4Addr::new(10, 0, 0, 1),
-            ),
-            (
-                "[64:ff9b:1:abcd:1:2:7f00:1]",
-                HostClass::Loopback,
-                Ipv4Addr::LOCALHOST,
-            ),
-            (
                 "[2002:a9fe:a9fe::]",
                 HostClass::LinkLocal,
                 Ipv4Addr::new(169, 254, 169, 254),
@@ -574,8 +717,13 @@ mod tests {
             ("[::a00:1]", HostClass::Private, Ipv4Addr::new(10, 0, 0, 1)),
             (
                 "[::6464:6464]",
-                HostClass::Reserved,
+                HostClass::Shared,
                 Ipv4Addr::new(100, 100, 100, 100),
+            ),
+            (
+                "[::8.8.8.8]",
+                HostClass::Reserved,
+                Ipv4Addr::new(8, 8, 8, 8),
             ),
         ] {
             let found = classify_private_host(host).unwrap();
@@ -586,12 +734,7 @@ mod tests {
 
     #[test]
     fn leaves_embedded_public_ipv4_unclassified() {
-        for host in [
-            "[64:ff9b::808:808]",
-            "[64:ff9b:1::808:808]",
-            "[2002:808:808::]",
-            "[::8.8.8.8]",
-        ] {
+        for host in ["[64:ff9b::808:808]", "[2002:808:808::]"] {
             assert_eq!(class_of(host), None, "{host}");
         }
     }
@@ -616,10 +759,18 @@ mod tests {
     }
 
     #[test]
-    fn does_not_classify_teredo() {
+    fn teredo_is_reserved_without_being_decoded() {
         // Teredo embeds an obfuscated client address that is not decoded.
-        assert_eq!(class_of("[2001:0:4136:e378:8000:63bf:3fff:fdd2]"), None);
-        assert_eq!(class_of("[2001::1]"), None);
+        for host in [
+            "[2001:0:4136:e378:8000:63bf:3fff:fdd2]",
+            "[2001::]",
+            "[2001::1]",
+            "[2001:0:ffff:ffff:ffff:ffff:ffff:ffff]",
+        ] {
+            let found = classify_private_host(host).unwrap();
+            assert_eq!(found.class, HostClass::Reserved, "{host}");
+            assert_eq!(found.embedded_ipv4, None, "{host}");
+        }
     }
 
     #[test]
@@ -679,11 +830,59 @@ mod tests {
         for host in [
             "[2001:db9::1]",
             "[2001:db7:ffff::1]",
-            "[fbff::1]",
-            "[100:0:0:1::1]",
+            "[2000::]",
+            "[2001:200::]",
+            "[2001:1::1]",
+            "[2001:1::2]",
+            "[2001:1::3]",
+            "[2001:3::]",
+            "[2001:3:ffff::1]",
+            "[2001:4:112::1]",
+            "[2001:20::]",
+            "[2001:3f:ffff::1]",
+            "[3ffe:ffff::1]",
+            "[3fff:1000::]",
             "[2606:4700:4700::1111]",
         ] {
             assert_eq!(class_of(host), None, "{host}");
+        }
+    }
+
+    #[test]
+    fn ipv6_outside_global_unicast_is_reserved() {
+        for host in [
+            "[::1:0:0:0]",
+            "[100:0:0:1::1]",
+            "[1fff:ffff::1]",
+            "[4000::]",
+            "[5f00::1]",
+            "[200::1]",
+            "[fbff::1]",
+            "[fe00::1]",
+            "[fe7f::1]",
+            "[64:ff9b:1::]",
+            "[64:ff9b:1::808:808]",
+            "[64:ff9b:1::a00:1]",
+            "[64:ff9b:1:abcd:1:2:7f00:1]",
+            "[2001:2::]",
+            "[2001:2:0:ffff:ffff:ffff:ffff:ffff]",
+            "[2001:2:1::]",
+            "[2001:1::]",
+            "[2001:1::4]",
+            "[2001:1:0:0:0:0:1:1]",
+            "[2001:1:ffff::1]",
+            "[2001:4:111::]",
+            "[2001:4:113::]",
+            "[2001:10::]",
+            "[2001:1f:ffff::1]",
+            "[2001:40::]",
+            "[2001:1ff:ffff::1]",
+            "[3fff::]",
+            "[3fff:fff:ffff::1]",
+        ] {
+            let found = classify_private_host(host).unwrap();
+            assert_eq!(found.class, HostClass::Reserved, "{host}");
+            assert_eq!(found.embedded_ipv4, None, "{host}");
         }
     }
 
@@ -838,20 +1037,6 @@ mod tests {
             assert_eq!(found.embedded_ipv4, Some(embedded), "{host}");
         }
         assert_eq!(class_of("[::ffff:0:808:808]"), None);
-    }
-
-    #[test]
-    fn nat64_local_use_prefix_is_read_as_a_96_prefix() {
-        // RFC 6052 places the IPv4 address differently under a /48 prefix (bits 48-63 and 72-87);
-        // that layout is deliberately not decoded, only the low 32 bits are.
-        let found = classify_private_host("[64:ff9b:1:a00:1::808:808]");
-        assert_eq!(found, None);
-        assert_eq!(
-            classify_private_host("[64:ff9b:1::a00:1]")
-                .unwrap()
-                .embedded_ipv4,
-            Some(Ipv4Addr::new(10, 0, 0, 1))
-        );
     }
 
     #[test]
