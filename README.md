@@ -1,10 +1,10 @@
-# common
+# foundation
 
-Shared building blocks for Rust, with a matching TypeScript package planned.
+Foundational Rust crates and npm packages. Today it holds the Rust crate `pawells-common`; an npm package is planned in `packages/typescript-common`.
 
-[![Dev checks](https://github.com/PhillipAWells/common/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/PhillipAWells/common/actions/workflows/ci.yml?query=branch%3Adev)
-[![GitHub release](https://img.shields.io/github/v/release/PhillipAWells/common)](https://github.com/PhillipAWells/common/releases/latest)
-[![License](https://img.shields.io/github/license/PhillipAWells/common)](LICENSE)
+[![Dev checks](https://github.com/PhillipAWells/foundation/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/PhillipAWells/foundation/actions/workflows/ci.yml?query=branch%3Adev)
+[![GitHub release](https://img.shields.io/github/v/release/PhillipAWells/foundation)](https://github.com/PhillipAWells/foundation/releases/latest)
+[![License](https://img.shields.io/github/license/PhillipAWells/foundation)](LICENSE)
 [![GitHub Sponsors](https://img.shields.io/github/sponsors/PhillipAWells)](https://github.com/sponsors/PhillipAWells)
 
 ## Packages
@@ -21,7 +21,7 @@ The crate is not published to crates.io. Add it as a Git dependency, pinned to a
 
 ```toml
 [dependencies]
-pawells-common = { git = "https://github.com/PhillipAWells/common", tag = "v4.0.0", features = ["secrets", "uri"] }
+pawells-common = { git = "https://github.com/PhillipAWells/foundation", tag = "v4.0.0", features = ["secrets", "uri"] }
 ```
 
 ## Usage
