@@ -36,5 +36,5 @@ const HEX_PATTERN = /^(?<prefix>#|0x)?(?<hex>[0-9a-f]+)$/iu;
  * ```
  */
 export function IsHexString(value: string): boolean {
-	return HEX_PATTERN.test(value);
+	return typeof value === 'string' && HEX_PATTERN.test(value);
 }

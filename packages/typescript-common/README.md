@@ -30,6 +30,56 @@ npm install @pawells/typescript-common
 yarn add @pawells/typescript-common
 ```
 
+## Upgrading from 3.x
+
+The exports are the same as in 3.1.1. These behaviours changed.
+
+**Invalid sizes and counts now throw an `Error`.** Negative, fractional, `NaN` or non-number values are rejected for: `ArraySample` `n`, `ArrayChunk` `size`, `ArrayFlatten` `depth`, `LRUCache` `maxSize` (and so `Memoize`, `ObjectFilterCached` and `MapObjectCached` cache sizes), `PadString` `length`, `TruncateString` `maxLength`, `IsInputSafe` `maxLength`, `ElapsedTime` `maxUnits` and padding lengths, and `WithRetry` `maxRetries` (as a rejection). `Infinity` still means no limit.
+
+**Other invalid arguments now throw too.** `ArrayRange` rejects `NaN`. `ElapsedTime` (constructor, `TotalMilliseconds`, `From`, `Format`, `FormatElapsedTime`) rejects `NaN` and infinite milliseconds. `WithRetry` rejects a negative or `NaN` `initialDelay`, `maxDelay` or `backoffMultiplier`, and an infinite `initialDelay` or `backoffMultiplier`.
+
+**Arrays**
+
+- `ArrayRange` includes every step before `end`: `ArrayRange(0, 9, 4)` is `[0, 4, 8]`. An infinite range throws.
+- `ArrayIntersection` with a comparator or deep equality keeps the order and items of the first array.
+- `ArrayGroupBy` and `ArrayCountBy` work with keys such as `constructor` and `__proto__`.
+
+**Objects**
+
+- `ObjectEquals` compares maps, sets, typed arrays, array buffers and boxed primitives by content; values of different kinds (such as a `Date` and `{}`) are unequal, as are two different `WeakMap`, `WeakSet` or `Promise` instances. This also affects `ArrayDifference`, `ArrayIntersection`, `ObjectDiff` and deep filtering.
+- `ObjectFilter` compares a `Date`, `Map`, `Set` or `RegExp` filter value instead of matching any object.
+- `ObjectMerge` merges only plain objects and arrays; everything else is taken whole from the source. A plain object or array no longer merges into the other kind. This applies to the top level too: a `Date` or class instance target gives the source, and two arrays are concatenated.
+- `ObjectMerge` drops dangerous keys at every depth, so plain objects and arrays taken from the source are copies, not the same references.
+- `ObjectEquals` handles cycles, compares errors by name, message and cause, and treats instances of different classes as unequal.
+- `ObjectHasCircularReference` also looks inside maps and sets.
+- Case-insensitive `StringEquals` compares non-strings as they are instead of throwing a `TypeError`.
+- `WithRetry` never waits longer than `maxDelay`, jitter included.
+- `SanitizeJsonSchema` removes `__proto__`, `constructor` and `prototype` keys, including schema properties of those names.
+- `ObjectFilterCached`, `MapObjectCached` and `Memoize` no longer share results between different functions, or between values that only look alike as JSON (`NaN` and `null`, a date and its text). The cached variants no longer throw for `bigint` values, and do not cache class instances.
+- An own `__proto__` property is kept as an ordinary property, without changing the prototype, by `MapObject`, `FilterObject`, `ObjectPick`, `ObjectFlatten`, `ObjectInvert`, `ObjectSortKeys` and `ObjectDiff`.
+- `ObjectFlatten` keeps maps, sets, regular expressions and other built-ins as values.
+- `ObjectClone` accepts a plain object with an own `constructor` property and drops that property.
+- `SanitizePropertyKey` also rejects keys that are dangerous after trimming, such as `' constructor '`.
+
+**Strings**
+
+- `PadString` never pads beyond `length`.
+- `CountOccurrences` returns 0 and `IsHexString` returns `false` for non-strings.
+- `FormatString` leaves placeholders such as `{constructor}` unless the parameters define them.
+
+**Time**
+
+- `Stopwatch` does not count paused time. `Stop()` also stops a paused stopwatch, after which `Resume()` throws. Pausing twice keeps the first pause. Entries recorded after `Stop()` do not advance the elapsed time.
+- `StopwatchEntry` takes an optional fourth argument, the paused time to exclude.
+- `ElapsedTime` `time` is always `H:MM` and `timeWithSeconds` always `H:MM:SS`, with total hours; string labels work with both. `maxUnits` limits the number of fields, `showZeroValues` has no effect on them, and a unit missing from custom labels keeps the clock layout.
+- `long` uses custom labels, and every format keeps its own label for units missing from `unitLabels`.
+- `maxUnits: 0` gives an empty result in `long` too.
+
+**Other**
+
+- `JSON_DATE_SCHEMA` accepts only ISO 8601 dates and rejects everything else.
+- `LRUCache` evicts an `undefined` key and refreshes an `undefined` value when it is read.
+
 ## Quick Start
 
 ```typescript
@@ -114,18 +164,18 @@ Functions for transforming, filtering, and querying arrays.
 
 | Symbol                                                          | Kind            | Description                                                                                              |
 | --------------------------------------------------------------- | --------------- | -------------------------------------------------------------------------------------------------------- |
-| `ArrayChunk<T>(array, size)`                                    | function        | Splits an array into sub-arrays of `size`. Returns `[]` for null/undefined input or non-positive size.   |
+| `ArrayChunk<T>(array, size)`                                    | function        | Splits an array into sub-arrays of `size`. Returns `[]` for null/undefined input or a size of 0. |
 | `ArrayCompact<T>(array)`                                        | function        | Removes `null` and `undefined` elements, narrowing the return type to `T[]`.                             |
 | `ArrayContains<T>(array, predicate)`                            | function        | Returns `true` if any element satisfies the predicate.                                                   |
-| `ArrayCountBy<T, K>(array, keyFn)`                              | function        | Groups elements by key and returns a count map.                                                          |
+| `ArrayCountBy<T, K>(array, keyFn)`                              | function        | Groups elements by key and returns a count map. Any key is safe, including `constructor` and `__proto__`. |
 | `ArrayDifference<T>(a, b, options?)`                            | function        | Returns elements in `a` that are not in `b`. Supports custom comparator, deep equality, or key function. |
 | `TArrayElement<A>`                                              | type            | Extracts the element type of an array type: `TArrayElement<string[]>` → `string`.                        |
 | `ArrayFilter<T>(array, criteria)`                       | function        | Filters by a predicate, or by a criteria object whose keys may use dot notation; an array property matches when it contains the value. |
 | `ArrayFlatten<T>(array, depth?)`                                | function        | Flattens a nested array to the given depth (default: all levels). |
-| `ArrayGroupBy<T, K>(array, keyFn)`                              | function        | Groups elements by a derived key, returning a `Record<K, T[]>`.                                          |
-| `ArrayIntersection<T>(a, b, options?)`                          | function        | Returns elements present in both arrays. Supports comparator, deep equality, or key function.            |
+| `ArrayGroupBy<T, K>(array, keyFn)`                              | function        | Groups elements by a derived key, returning a `Record<K, T[]>`. Any key is safe. |
+| `ArrayIntersection<T>(a, b, options?)`                          | function        | Returns the elements of `a`, in their order, that are also in `b`. Supports comparator, deep equality, or key function. |
 | `ArrayPartition<T>(array, predicate)`                           | function        | Splits into `[passing, failing]` — a typed tuple.                                                        |
-| `ArrayRange(start, end, step?)`                                 | function        | Generates a numeric range array.                                                                         |
+| `ArrayRange(start, end, step?)`                                 | function        | Numbers from `start` up to, but not including, `end`. Returns `[]` if the step is 0 or points the wrong way; throws for `NaN` or an infinite range. |
 | `ArraySample<T>(array)` / `ArraySample<T>(array, n, random?)`            | function        | Returns one random element or `n` random elements without replacement.                                   |
 | `ArrayShuffle<T>(array, random?)`                               | function        | Returns a new array with elements in random order (Fisher-Yates).                                        |
 | `ArraySortBy<T>(array, keyFn, direction?)`                          | function        | Returns a sorted copy using a key extractor; `direction` is `'asc'` (default) or `'desc'`. |
@@ -181,7 +231,7 @@ Higher-order utilities for controlling function execution.
 | --------------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `Compose(...fns)`           | function | Right-to-left function composition. Up to five type-safe overloads; falls back to untyped for more.                                                  |
 | `Debounce<T>(fn, ms)`     | function | Returns a function that calls `fn` once `ms` milliseconds have passed since the last call. It has a `.cancel()` method. |
-| `Memoize<T>(fn, keyFn?, maxCacheSize?)` | function | Caches results in an LRU cache (default size 1000), keyed by `keyFn` or `JSON.stringify` of the arguments. |
+| `Memoize<T>(fn, keyFn?, maxCacheSize?)` | function | Caches results in an LRU cache (default size 1000), keyed by `keyFn` or by the arguments, with functions told apart by identity. |
 | `Once<T>(fn)`               | function | Calls `fn` on the first invocation only and returns that result afterwards. If the first call throws, later calls rethrow the same error. |
 | `Pipe(...fns)`              | function | Left-to-right function composition. Up to five type-safe overloads.                                                                                  |
 | `Sleep(ms)`                 | function | Returns a `Promise<void>` that resolves after `ms` milliseconds.                                                                                     |
@@ -208,23 +258,23 @@ Utilities for cloning, diffing, picking, merging, hashing, and filtering plain o
 | `IsPropertyPathSafe(path)`                             | function  | Returns `true` if every segment of a dot-notation path is safe.                                       |
 | `ObjectClone<T>(obj)`                                  | function  | Deep-clones primitives, arrays, dates and plain objects, dropping dangerous and symbol keys. Throws on circular references and other object types. |
 | `ObjectDiff(a, b)`                                     | function  | Returns an `IObjectDiffResult` describing added, removed, and changed keys.                           |
-| `ObjectEquals(a, b)`                                   | function  | Deep structural equality check.                                                                       |
+| `ObjectEquals(a, b)`                                   | function  | Deep equality by kind, including dates, regular expressions, maps, sets, typed arrays, array buffers and errors. Handles cycles; different classes are unequal. |
 | `ObjectFilter<T>(object, filter, options?)`            | function  | Returns `true` if `object` matches all key/value pairs in `filter`.                                   |
-| `ObjectFilterCached<T>(options?)`                      | function  | Returns a filter function that caches results by the JSON of the filter and object. Function values in a filter are not part of the cache key. |
+| `ObjectFilterCached<T>(options?)`                      | function  | Returns a filter function that caches results by the content of the filter and object; functions are told apart by identity. Cycles, class instances and accessors are not cached. |
 | `ObjectFlatten(obj, separator?)`                       | function  | Flattens a nested object to dot-notation keys.                                                        |
 | `ObjectFromKeyValuePairs<T>(entries)`                  | function  | Constructs a `Record<string, T>` from `[key, value]` pairs.                                           |
 | `ObjectGetPropertyByPath<T>(obj, path, defaultValue?)` | function  | Reads a nested property by dot-notation path. Returns `defaultValue` (or `undefined`) on missing.     |
 | `ObjectHash(obj, hashFunction?)`                       | function  | Returns a 16-character hash of `JSON.stringify(obj)`, so it depends on key order. Not cryptographic. |
 | `ObjectHasCircularReference(obj)`                      | function  | Returns `true` if `obj` contains at least one circular reference.                                     |
 | `ObjectInvert<T>(obj)`                                 | function  | Swaps keys and values, returning a new object.                                                        |
-| `MapObjectCached<T>(options?)`                         | function  | Returns a map function that caches results by mapper key and object. Pass `mapperKey`; the default is the mapper's source text. |
-| `ObjectMerge<T>(target, source)`                       | function  | Deeply merges `source` into `target` (nested plain objects recurse, arrays concatenate), returning a new object without mutating `target` or `source`. |
+| `MapObjectCached<T>(options?)`                         | function  | Returns a map function that caches results by object content and by `mapperKey`, or by the mapper function itself if no key is given. |
+| `ObjectMerge<T>(target, source)`                       | function  | Returns a new object merging `source` into `target`: plain objects recurse, arrays concatenate, and every other value, including dates, maps, sets and class instances, is taken whole from `source`. |
 | `ObjectOmit<T, K>(obj, keys)`                          | function  | Returns a copy of `obj` with the specified keys removed.                                              |
 | `ObjectPick<T, K>(obj, keys)`                          | function  | Returns a new object containing only the specified keys.                                              |
 | `ObjectSetPropertyByPath<T>(obj, path, value)`         | function  | Sets a nested property by dot-notation path, creating intermediate objects as needed.                 |
 | `ObjectSortKeys<T>(object)`                            | function  | Returns a copy of `object` with keys sorted alphabetically.                                           |
 | `ObjectToKeyValuePairs<T>(obj)`                        | function  | Converts a `Record<string, T>` to `[key, value]` pairs.                                               |
-| `SanitizePropertyKey(key)`                             | function  | Returns a safe version of `key`, or `undefined` if it cannot be sanitized.                             |
+| `SanitizePropertyKey(key)`                             | function  | Returns the trimmed key, or `undefined` if the key is dangerous before or after trimming. |
 | `TransformObject<TInput, TOutput>(obj, transformer)`   | function  | Applies a transformation function to an object, returning a new object.                               |
 | `MapObject<T>(obj, mapper)`                            | function  | Maps each property of `obj` through `mapper`, returning a new `Record`.                               |
 | `IObjectDiffResult`                                    | interface | `{ added: Record<string, unknown>; removed: Record<string, unknown>; changed: Record<string, { from: unknown; to: unknown }> }` |
@@ -252,14 +302,14 @@ Case conversion, formatting, transformation, validation, and comparison utilitie
 | ------------------------------------------- | -------- | ----------------------------------------------------------------------------------------------- |
 | `CamelCase(value)`                          | function | Converts a string to camelCase.                                                                 |
 | `Capitalize(value)`                         | function | Uppercases the first character and leaves the rest unchanged. |
-| `CountOccurrences(str, substr)`             | function | Counts non-overlapping occurrences of `substr` in `str`.                                        |
+| `CountOccurrences(str, substr)`             | function | Counts non-overlapping occurrences of `substr` in `str`; 0 if either is empty or not a string. |
 | `EscapeHTML(str)`                           | function | Replaces `&`, `<`, `>`, `"`, and `'` with HTML entities.                                        |
 | `EscapeNewlines(s)`                         | function | Replaces CR, LF and CRLF line breaks with a literal `\n`. |
 | `FormatString(template, params)`            | function | Interpolates named or positional placeholders in a template string.                             |
 | `IsBlankString(value)`                      | function | Returns `true` if the value is not a string, is empty or contains only whitespace. |
 | `IsHexString(value)`                        | function | Returns `true` if the string is a valid hexadecimal string.                                     |
 | `KebabCase(value)`                          | function | Converts a string to kebab-case.                                                                |
-| `PadString(str, length, char?, padEnd?)`    | function | Pads `str` to `length` with `char` on the start or end.                                         |
+| `PadString(str, length, char?, padEnd?)`    | function | Pads `str` to `length` with `char`, on the end or the start; the padding is cut to fit. |
 | `PascalCase(value)`                         | function | Converts a string to PascalCase.                                                                |
 | `Pluralize(word, count, plural?)`           | function | Returns the singular or plural form of a word based on `count`.                                 |
 | `ReverseString(input)`                      | function | Reverses the characters in a string.                                                            |
@@ -289,13 +339,13 @@ Value-objects and classes for measuring and formatting durations.
 | ------------------------------------------- | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `ElapsedTime`                               | class     | A duration in milliseconds with `Format(format?, options?)`, component and total getters, and padded variants. `TotalMilliseconds` can be reassigned. |
 | `FormatElapsedTime(milliseconds, options?)` | function  | Formats a raw millisecond count as a human-readable duration string.                                                                                 |
-| `Stopwatch`                                 | class     | Records timestamped events: `Start()`, `Stop()`, `Pause()`, `Resume()`, `Click()`, `Lap()`, and `Reset()`. Returns `ElapsedTime`/`StopwatchEntry` instances from timing methods. |
-| `StopwatchEntry`                            | class     | Represents a single timestamped stopwatch event (`timestamp`, `Elapsed`, `ElapsedTotal`).                                                                         |
+| `Stopwatch`                                 | class     | Records timestamped events: `Start()`, `Stop()`, `Pause()`, `Resume()`, `Click()`, `Lap()` and `Reset()`. Time spent paused or stopped is not counted. |
+| `StopwatchEntry`                            | class     | A single stopwatch event: wall-clock `timestamp`, and `Elapsed` and `ElapsedTotal` without paused time. |
 | `StopwatchError`                            | class     | Thrown by `Resume()` after `Stop()`. |
-| `ITimeElapsedFormatOptions`                 | interface | Options for `ElapsedTime.Format()`: `negativeValueFormat`, `showZeroValues`, `maxUnits` and `unitLabels`. |
+| `ITimeElapsedFormatOptions`                 | interface | Options for `ElapsedTime.Format()`: `negativeValueFormat`, `showZeroValues`, `maxUnits` and `unitLabels`. A unit missing from `unitLabels` keeps the label of the format. |
 | `ITimeUnitValue`                            | interface | `{ unit: TTimeUnit; value: number }` — a single time unit with its numeric value.                                                                    |
 | `IUnitLabelMap`                             | interface | Maps each `TTimeUnit` to a label string or a function of the value. |
-| `TTimeElapsedFormats`                       | type      | `'concise' \| 'short' \| 'medium' \| 'long' \| 'mostSignificant' \| 'time' \| 'timeWithSeconds'`                                                     |
+| `TTimeElapsedFormats`                       | type      | `'concise' \| 'short' \| 'medium' \| 'long' \| 'mostSignificant' \| 'time' \| 'timeWithSeconds'`. `time` is `H:MM` and `timeWithSeconds` is `H:MM:SS`, with total hours. |
 | `TTimeUnit`                                 | type      | `'week' \| 'day' \| 'hour' \| 'minute' \| 'second' \| 'millisecond'`                                                                                 |
 
 ---
@@ -304,7 +354,7 @@ Value-objects and classes for measuring and formatting durations.
 
 | Symbol           | Kind  | Description                                                                                                                                                                                                  |
 | ---------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `LRUCache<K, V>` | class | Fixed-capacity Least Recently Used cache. Both `get()` and `set()` update recency order. Evicts the least recently used entry when capacity is reached. Do not cache sensitive values such as tokens or PII. |
+| `LRUCache<K, V>` | class | Fixed-capacity Least Recently Used cache. Both `get()` and `set()` update recency order. `maxSize` is a positive integer or `Infinity`. Do not cache sensitive values such as tokens or PII. |
 
 ---
 
@@ -312,7 +362,7 @@ Value-objects and classes for measuring and formatting durations.
 
 | Symbol                       | Kind     | Description                                                                                                                                                                          |
 | ---------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `SanitizeJsonSchema(schema)` | function | Recursively removes all keys that begin with `$` from a plain object. Designed for stripping JSON Schema metadata before storage (e.g., MongoDB). Returns `Record<string, unknown>`. |
+| `SanitizeJsonSchema(schema)` | function | Recursively removes all keys that begin with `$`, and `__proto__`, `constructor` and `prototype`, from a plain object. Designed for stripping JSON Schema metadata before storage (e.g., MongoDB). Returns `Record<string, unknown>`. |
 
 ---
 
@@ -330,7 +380,7 @@ All schemas are built with the zod v4 API (`zod/v4`).
 | `JSON_SERIALIZABLE_SCHEMA` | const | Recursive Zod schema accepting any JSON-serializable value.                                                                                                |
 | `TJSONSerializable`        | type  | `string \| number \| boolean \| null \| TJSONSerializable[] \| { [key: string]: TJSONSerializable }`                                                       |
 | `JSON_OBJECT_SCHEMA`       | const | Zod schema for a `Record<string, TJSONSerializable>`.                                                                                                      |
-| `JSON_DATE_SCHEMA`         | const | Zod schema that parses an ISO date string into a `Date`. Does not reject `Invalid Date` — chain `.refine(d => !isNaN(d.getTime()))` for strict validation. |
+| `JSON_DATE_SCHEMA`         | const | Zod schema that parses an ISO 8601 date or date-time string into a `Date` and rejects anything else. |
 
 ---
 
@@ -338,7 +388,7 @@ All schemas are built with the zod v4 API (`zod/v4`).
 
 | Symbol                      | Kind      | Description                                                                                                                       |
 | --------------------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `WithRetry<T>(fn, config?)` | function  | Wraps an async function with exponential backoff and ±20% jitter. Default: 3 retries, 1 s initial delay, 30 s cap, ×2 multiplier. |
+| `WithRetry<T>(fn, config?)` | function  | Wraps an async function with exponential backoff and ±20% jitter, never waiting longer than `maxDelay`. Default: 3 retries, 1 s initial delay, 30 s cap, ×2 multiplier. |
 | `IRetryConfig`              | interface | Options: `maxRetries`, `initialDelay`, `maxDelay`, `backoffMultiplier`, `onError` (return `false` to abort early).                |
 
 ## Development

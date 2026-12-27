@@ -1,3 +1,4 @@
+import { assertCount } from '../../internal/assert-count.js';
 import { DEFAULT_UNIT_LABELS, FORMATS } from './constants.js';
 import { ApplyDefaultOptions } from './utils.js';
 import type { ITimeElapsedFormatOptions, TTimeElapsedFormats, IFormatConfig, IFormats, ITimeUnitValue, TTimeUnit } from './types.js';
@@ -58,8 +59,10 @@ export class ElapsedTime {
 	/**
 	 * Creates a new ElapsedTime instance.
 	 * @param milliseconds - The total number of milliseconds.
+	 * @throws {Error} If `milliseconds` is not a finite number. The `TotalMilliseconds` setter does the same.
 	 */
 	constructor(milliseconds: number) {
+		ElapsedTime._assertFinite(milliseconds);
 		this._totalMilliseconds = Math.abs(milliseconds);
 		this._isNegative = milliseconds < 0;
 	}
@@ -155,7 +158,13 @@ export class ElapsedTime {
 			return this._hours;
 		});
 	}
+	private static _assertFinite(milliseconds: number): void {
+		if (Number.isFinite(milliseconds)) return;
+		throw new Error(`ElapsedTime milliseconds must be a finite number, received ${String(milliseconds)}`);
+	}
+
 	private static _pad(value: number, length: number): string {
+		assertCount(length, 'ElapsedTime padding length');
 		return value.toString().padStart(length, '0');
 	}
 	/**
@@ -289,6 +298,7 @@ export class ElapsedTime {
 	 * the internal calculation cache.
 	 */
 	set TotalMilliseconds(value: number) {
+		ElapsedTime._assertFinite(value);
 		this._isNegative = value < 0;
 		this._totalMilliseconds = Math.abs(value);
 		this._valuesCalculated = false;
@@ -429,16 +439,21 @@ export class ElapsedTime {
 		// Ensure all time values are calculated
 		this._calculateTimeValues();
 		let resolvedOptions = { ...options };
+		if (options.maxUnits !== undefined) assertCount(options.maxUnits, 'ElapsedTime maxUnits');
 		// Handle predefined formats
 		const stripped = format.toLowerCase().replace(UNDERSCORE_REGEX, '');
-		const formatKey = FORMAT_ALIASES[stripped] ?? stripped;
-		if (formatKey in FORMATS) {
+		const formatKey = Object.hasOwn(FORMAT_ALIASES, stripped) ? FORMAT_ALIASES[stripped]! : stripped;
+		if (Object.hasOwn(FORMATS, formatKey)) {
 			resolvedOptions = { ...FORMATS[formatKey as keyof IFormats], ...options };
 		}
 		const appliedOptions = ApplyDefaultOptions(resolvedOptions);
 		// Special case for LONG format which needs pluralization
 		if (formatKey === 'long') {
 			return this._formatLong(appliedOptions);
+		}
+		// Clock formats have fixed fields
+		if (formatKey === 'time' || formatKey === 'timeWithSeconds') {
+			return this._formatClock(appliedOptions, formatKey);
 		}
 		const hasCustomLabels = options.unitLabels !== undefined;
 		return this._formatUsingTokens(appliedOptions, formatKey, hasCustomLabels);
@@ -463,40 +478,28 @@ export class ElapsedTime {
 	 * ```
 	 */
 	private _formatLong(options: ITimeElapsedFormatOptions): string {
-		const parts: string[] = [];
-		// The built-in long labels are all pluralization functions.
-		const longLabels = FORMATS.long.unitLabels as Record<TTimeUnit, (value: number) => string>;
+		const units: [TTimeUnit, number][] = [
+			['week', this._weeks],
+			['day', this._days],
+			['hour', this._hours],
+			['minute', this._minutes],
+			['second', this._seconds],
+			['millisecond', this._milliseconds],
+		];
+		const token = (unit: TTimeUnit, value: number): string => {
+			const label = options.unitLabels?.[unit];
+			if (label === undefined) return ElapsedTime._defaultToken(unit, value, 'long');
+			if (typeof label === 'function') return `${value} ${label(value)}`;
+			return ElapsedTime._joinLabel(value, label);
+		};
 		// Process each time unit in order of significance
-		if (this._weeks > 0 || options.showZeroValues) {
-			const label = longLabels.week(this._weeks);
-			parts.push(`${this._weeks} ${label}`);
-		}
-		if (this._days > 0 || options.showZeroValues) {
-			const label = longLabels.day(this._days);
-			parts.push(`${this._days} ${label}`);
-		}
-		if (this._hours > 0 || options.showZeroValues) {
-			const label = longLabels.hour(this._hours);
-			parts.push(`${this._hours} ${label}`);
-		}
-		if (this._minutes > 0 || options.showZeroValues) {
-			const label = longLabels.minute(this._minutes);
-			parts.push(`${this._minutes} ${label}`);
-		}
-		if (this._seconds > 0 || options.showZeroValues) {
-			const label = longLabels.second(this._seconds);
-			parts.push(`${this._seconds} ${label}`);
-		}
-		if (this._milliseconds > 0 || options.showZeroValues) {
-			const label = longLabels.millisecond(this._milliseconds);
-			parts.push(`${this._milliseconds} ${label}`);
-		}
+		const parts = units.filter(([, value]) => value > 0 || options.showZeroValues).map(([unit, value]) => token(unit, value));
 		// Handle case where no parts were added
 		if (parts.length === 0) {
-			parts.push('0 seconds');
+			parts.push(options.unitLabels?.second === undefined ? '0 seconds' : token('second', 0));
 		}
 		// Apply maxUnits if specified
-		if (options.maxUnits && parts.length > options.maxUnits) {
+		if (options.maxUnits !== undefined && parts.length > options.maxUnits) {
 			parts.length = options.maxUnits;
 		}
 		const formatted = parts.join(' ');
@@ -540,35 +543,40 @@ export class ElapsedTime {
 		// Filter and limit units based on options
 		const filteredUnits = ElapsedTime._filterAndLimitUnits(units, options);
 		const unitLabels = options.unitLabels ?? DEFAULT_UNIT_LABELS.medium;
-		// Determine the formatting approach based on the resolved format key.
-		// TIME and TIME_WITH_SECONDS use a colon-separated layout; all other
-		// predefined and custom formats use the standard token layout.
-		let formatted: string;
-		const isTimeFormat = formatKey === 'time' || formatKey === 'timeWithSeconds';
-		if (isTimeFormat) {
-			formatted = ElapsedTime._formatTimeUnits(filteredUnits, unitLabels);
-		} else {
-			// Handle different format types
-			formatted = ElapsedTime._formatStandardUnits(filteredUnits, unitLabels, formatKey, hasCustomLabels);
-		}
+		const formatted = ElapsedTime._formatStandardUnits(filteredUnits, unitLabels, formatKey, hasCustomLabels);
 		return this.IsNegative ? ElapsedTime._applyNegativeFormatting(formatted, options) : formatted;
 	}
 	/**
-	 * Format time units for TIME and TIME_WITH_SECONDS formats
-	 * These formats use special formatting with colons for displaying time (e.g., "1:30:45")
-	 * @param units - Array of time units with their values
-	 * @param unitLabels - Object containing label definitions for each time unit
-	 * @returns Formatted time string with colons (e.g., "1:30:45")
-	 * @private
+	 * Formats as a clock: total hours, then two-digit minutes and seconds. Every field is
+	 * shown, including zeros; `maxUnits` limits the number of fields.
 	 */
-	private static _formatTimeUnits(units: ITimeUnitValue[], unitLabels: IUnitLabels): string {
-		return units
-			.map(({ unit, value: _value }) => {
-				const labelFunc = unitLabels[unit];
-				if (!labelFunc) return '';
-				return typeof labelFunc === 'function' ? labelFunc(_value) : '';
+	private _formatClock(options: ITimeElapsedFormatOptions, formatKey: 'time' | 'timeWithSeconds'): string {
+		const fields: [TTimeUnit, number][] = [
+			['hour', this.TotalHours],
+			['minute', this.Minutes],
+			['second', this.Seconds],
+		];
+		const presetLabels = FORMATS[formatKey].unitLabels as Partial<Record<TTimeUnit, (value: number) => string>>;
+		const formatted = fields
+			.slice(0, options.maxUnits)
+			.map(([unit, value]) => {
+				const label = options.unitLabels?.[unit];
+				if (label === undefined) return presetLabels[unit]?.(value) ?? '';
+				return typeof label === 'function' ? label(value) : `${value}${label}`;
 			})
 			.join('');
+		return this.IsNegative ? ElapsedTime._applyNegativeFormatting(formatted, options) : formatted;
+	}
+	/** A custom label that starts with a space or comma brings its own separator. */
+	private static _joinLabel(value: number, label: string): string {
+		return label.startsWith(' ') || label.startsWith(',') ? `${value}${label}` : `${value} ${label}`;
+	}
+	/** Renders a unit that the custom labels leave out, in the style of the format. */
+	private static _defaultToken(unit: TTimeUnit, value: number, formatKey: string): string {
+		const style = formatKey === 'concise' || formatKey === 'short' || formatKey === 'long' ? formatKey : 'medium';
+		const label = DEFAULT_UNIT_LABELS[style][unit] as string | ((value: number) => string);
+		if (typeof label === 'function') return `${value} ${label(value)}`;
+		return style === 'concise' || style === 'short' ? `${value}${label}` : `${value} ${label}`;
 	}
 	/**
 	 * Format units for standard (non-time) formats
@@ -586,7 +594,7 @@ export class ElapsedTime {
 			return units
 				.map(({ unit, value }) => {
 					const labelFunc = unitLabels[unit];
-					if (!labelFunc) return '';
+					if (labelFunc === undefined) return ElapsedTime._defaultToken(unit, value, formatKey);
 					const label = typeof labelFunc === 'function' ? labelFunc(value) : labelFunc;
 					return `${value} ${label}`;
 				})
@@ -601,20 +609,23 @@ export class ElapsedTime {
 		// If the labels have a recognized style property, treat them as default-style labels.
 		const isDefaultStyle = labelStyle !== undefined && ['concise', 'short', 'medium', 'long'].includes(labelStyle);
 		const hasActuallyCustomLabels = hasCustomLabels && !isDefaultStyle;
+		const token = (unit: TTimeUnit, value: number, text: string): string =>
+			unitLabels[unit] === undefined ? ElapsedTime._defaultToken(unit, value, formatKey) : text;
+
 		// For CONCISE and SHORT formats with default labels (no custom override)
 		// No space between value and label (e.g., "1h 30m" or "1hr 30min")
 		if (!hasActuallyCustomLabels && (style === 'concise' || style === 'short')) {
-			return units.map(({ unit, value }) => `${value}${unitLabels[unit]}`).join(' ');
+			return units.map(({ unit, value }) => token(unit, value, `${value}${unitLabels[unit]}`)).join(' ');
 		}
 		// For MEDIUM format (e.g., "1 hour 30 min")
 		if (style === 'medium' || style === '') {
-			return units.map(({ unit, value }) => `${value} ${unitLabels[unit]}`).join(' ');
+			return units.map(({ unit, value }) => token(unit, value, `${value} ${unitLabels[unit]}`)).join(' ');
 		}
 		// Custom labels or other formats: join with a space so units are properly separated.
 		return units
 			.map(({ unit, value }) => {
 				const label = unitLabels[unit];
-				if (typeof label === 'undefined') return '';
+				if (typeof label === 'undefined') return ElapsedTime._defaultToken(unit, value, formatKey);
 				// Labels that begin with a space or punctuation already carry their
 				// own leading separator, so skip the extra space.
 				if (typeof label === 'string' && (label.startsWith(' ') || label.startsWith(','))) {

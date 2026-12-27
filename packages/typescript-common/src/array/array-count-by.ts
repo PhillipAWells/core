@@ -1,3 +1,4 @@
+import { defineValue } from '../internal/define-value.js';
 import type { TTransform } from './types.js';
 
 /**
@@ -26,7 +27,12 @@ export function ArrayCountBy<T, K extends string | number | symbol>(array: reado
 	const result = {} as Record<K, number>;
 	for (const item of array) {
 		const key = keyFn(item);
-		result[key] = (result[key] ?? 0) + 1;
+		// Own properties only, so that keys such as `constructor` and `__proto__` are ordinary keys.
+		if (Object.hasOwn(result, key)) {
+			result[key]++;
+		} else {
+			defineValue(result, key, 1);
+		}
 	}
 	return result;
 }

@@ -1,6 +1,8 @@
 /**
  * Default retry configuration
  */
+import { assertCount } from './internal/assert-count.js';
+
 const DEFAULT_RETRY_CONFIG: Readonly<Required<IRetryConfig>> = Object.freeze({
 	maxRetries: 3,
 	initialDelay: 1000,
@@ -10,6 +12,14 @@ const DEFAULT_RETRY_CONFIG: Readonly<Required<IRetryConfig>> = Object.freeze({
 		return attempt < config.maxRetries;
 	},
 });
+/** `setTimeout` treats a longer delay as 1 ms. */
+const MAX_TIMER_DELAY = 2 ** 31 - 1;
+
+function assertDelay(value: number, name: string, limit: number): void {
+	if (typeof value === 'number' && value >= 0 && value <= limit) return;
+	throw new Error(`WithRetry ${name} must be a non-negative number, received ${String(value)}`);
+}
+
 /**
  * Retry configuration options
  */
@@ -25,7 +35,7 @@ export interface IRetryConfig {
 	 */
 	initialDelay?: number;
 	/**
-	 * Maximum delay in milliseconds between retries
+	 * Maximum delay in milliseconds between retries, jitter included. `Infinity` means no limit.
 	 * @default 30000
 	 */
 	maxDelay?: number;
@@ -58,6 +68,7 @@ export interface IRetryConfig {
  * @param config - Optional retry configuration. Defaults from `DEFAULT_RETRY_CONFIG` are merged.
  * @returns The resolved value of `fn` on success
  * @throws The last error thrown by `fn` if all retry attempts are exhausted
+ * @throws {Error} Rejects without calling `fn` if `maxRetries` or a delay setting is invalid
  * @throws Any error from `fn` immediately, without retrying, when a custom `onError` returns `false`
  *
  * @example
@@ -71,6 +82,10 @@ export interface IRetryConfig {
 export async function WithRetry<T>(fn: () => Promise<T>, config: IRetryConfig = {}): Promise<T> {
 	const mergedConfig: Required<IRetryConfig> = { ...DEFAULT_RETRY_CONFIG, ...config };
 	const { maxRetries, initialDelay, maxDelay, backoffMultiplier, onError } = mergedConfig;
+	assertCount(maxRetries, 'WithRetry maxRetries');
+	assertDelay(initialDelay, 'initialDelay', Number.MAX_VALUE);
+	assertDelay(maxDelay, 'maxDelay', Infinity);
+	assertDelay(backoffMultiplier, 'backoffMultiplier', Number.MAX_VALUE);
 	let lastError: Error | undefined;
 	for (let attempt = 0; attempt <= maxRetries; attempt++) {
 		try {
@@ -82,11 +97,12 @@ export async function WithRetry<T>(fn: () => Promise<T>, config: IRetryConfig = 
 			// Check if error is retryable
 			if (onError && (await onError(error, mergedConfig, attempt)) === false) throw error;
 			// Calculate delay and wait
-			const exponentialDelay = initialDelay * Math.pow(backoffMultiplier, attempt);
-			const delayWithCap = Math.min(exponentialDelay, maxDelay);
+			// 0 stays 0 even when the multiplier overflows to Infinity
+			const exponentialDelay = initialDelay === 0 ? 0 : initialDelay * Math.pow(backoffMultiplier, attempt);
+			const delayWithCap = Math.min(exponentialDelay, maxDelay, MAX_TIMER_DELAY);
 			// Add jitter (±20%)
 			const jitter = delayWithCap * 0.2 * (Math.random() * 2 - 1);
-			const delay = Math.max(0, Math.floor(delayWithCap + jitter));
+			const delay = Math.min(Math.max(0, Math.floor(delayWithCap + jitter)), maxDelay, MAX_TIMER_DELAY);
 			await new Promise((resolve) => setTimeout(resolve, delay));
 		}
 	}

@@ -1,3 +1,5 @@
+import { assertCount } from './internal/assert-count.js';
+
 /**
  * Generic Least Recently Used (LRU) Cache implementation.
  *
@@ -31,7 +33,7 @@ export class LRUCache<K, V> {
 	 * Creates a new `LRUCache` instance.
 	 *
 	 * @param maxSize - Maximum number of entries to cache before evicting the least recently used
-	 * @throws {Error} If maxSize is less than 1
+	 * @throws {Error} If maxSize is less than 1, fractional or `NaN`
 	 *
 	 * @example
 	 * ```typescript
@@ -42,6 +44,7 @@ export class LRUCache<K, V> {
 		if (maxSize < 1) {
 			throw new Error('LRUCache maxSize must be at least 1');
 		}
+		assertCount(maxSize, 'LRUCache maxSize');
 		this._maxSize = maxSize;
 	}
 	/**
@@ -74,10 +77,10 @@ export class LRUCache<K, V> {
 	 * ```
 	 */
 	get(key: K): V | undefined {
-		const value = this._map.get(key);
-		if (value === undefined) {
+		if (!this._map.has(key)) {
 			return undefined;
 		}
+		const value = this._map.get(key) as V;
 		// LRU maintenance: re-insert at map tail on every read hit.
 		// This is O(1) but involves Map.delete + Map.set per call.
 		// For read-heavy workloads, consider a timestamp-based LRU alternative.
@@ -126,9 +129,9 @@ export class LRUCache<K, V> {
 			this._map.delete(key);
 		} else if (this._map.size >= this._maxSize) {
 			// If at capacity and adding a new key, evict the oldest (first) entry
-			const firstKey = this._map.keys().next().value;
-			if (firstKey !== undefined) {
-				this._map.delete(firstKey);
+			const oldest = this._map.keys().next();
+			if (!oldest.done) {
+				this._map.delete(oldest.value);
 			}
 		}
 		// Add at the end (mark as recently used)

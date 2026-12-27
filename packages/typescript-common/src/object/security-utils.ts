@@ -1,3 +1,5 @@
+import { assertCount } from '../internal/assert-count.js';
+
 /**
  * Security utilities for object manipulation functions
  * Provides protection against prototype pollution, path traversal, and other security vulnerabilities
@@ -150,8 +152,9 @@ export function SanitizePropertyKey(key: string): string | undefined {
 	if (!IsPropertyKeySafe(key)) {
 		return undefined;
 	}
-	// Additional sanitization for edge cases
-	return key.trim();
+	// Check again after trimming: the trimmed key is what the caller will use.
+	const trimmed = key.trim();
+	return IsPropertyKeySafe(trimmed) ? trimmed : undefined;
 }
 /**
  * Filters out dangerous keys from an object
@@ -307,6 +310,8 @@ export function IsInputSafe(input: unknown, maxLength: number = DEFAULT_MAX_INPU
 	if (input === null || input === undefined) {
 		return true;
 	}
+	assertCount(maxLength, 'IsInputSafe maxLength');
+
 	// Check string length to prevent DoS
 	if (typeof input === 'string' && input.length > maxLength) {
 		return false;

@@ -1,3 +1,4 @@
+import { assertCount } from '../internal/assert-count.js';
 import type { TFormatParams, TFormatArgs } from './types.js';
 
 // Unicode flag (u) ensures consistent behavior with multi-byte characters (emoji, combining marks).
@@ -68,7 +69,8 @@ export function FormatString(template: string, params: TFormatParams | TFormatAr
 				});
 			}
 			return template.replace(KEY_PLACEHOLDER_REGEX, (match, key) => {
-				const value = params[key];
+				// Members inherited from Object.prototype (such as `constructor`) are not parameters.
+				const value = Object.hasOwn(params, key) || !(key in Object.prototype) ? params[key] : undefined;
 				return value !== undefined && value !== null ? String(value) : match;
 			});
 		}
@@ -83,6 +85,7 @@ export function FormatString(template: string, params: TFormatParams | TFormatAr
  * @param maxLength - The maximum length before truncation
  * @param ellipsis - The string to append when truncated (default: '...')
  * @returns The truncated string
+ * @throws {Error} If `maxLength` is negative, fractional or `NaN`
  *
  * @example
  * ```typescript
@@ -91,7 +94,9 @@ export function FormatString(template: string, params: TFormatParams | TFormatAr
  * ```
  */
 export function TruncateString(str: string, maxLength: number, ellipsis: string = '...'): string {
-	if (typeof str !== 'string' || maxLength <= 0) return '';
+	if (typeof str !== 'string') return '';
+	assertCount(maxLength, 'TruncateString maxLength');
+	if (maxLength === 0) return '';
 	if (str.length <= maxLength) {
 		return str;
 	}
@@ -102,9 +107,10 @@ export function TruncateString(str: string, maxLength: number, ellipsis: string 
  *
  * @param str - The input string
  * @param length - The target length
- * @param char - The character to pad with (default: ' ')
+ * @param char - The text to pad with, repeated and cut to fit (default: ' ')
  * @param padEnd - If true, pads the end; otherwise, pads the start (default: true)
- * @returns The padded string
+ * @returns The padded string, never longer than `length` unless `str` already is
+ * @throws {Error} If `length` is negative, fractional or `NaN`
  *
  * @example
  * ```typescript
@@ -114,12 +120,9 @@ export function TruncateString(str: string, maxLength: number, ellipsis: string 
  * ```
  */
 export function PadString(str: string, length: number, char: string = ' ', padEnd: boolean = true): string {
-	if (typeof str === 'string' && length > str.length) {
-		const paddingLength = length - str.length;
-		const padding = char.repeat(paddingLength);
-		return padEnd ? str + padding : padding + str;
-	}
-	return str ?? '';
+	if (typeof str !== 'string') return str ?? '';
+	assertCount(length, 'PadString length');
+	return padEnd ? str.padEnd(length, char) : str.padStart(length, char);
 }
 /**
  * Removes all HTML tags from a string.
@@ -179,7 +182,7 @@ export function WordCount(str: string): number {
  *
  * @param str - The string to search in
  * @param substr - The substring to count
- * @returns The number of occurrences
+ * @returns The number of occurrences; 0 if either argument is empty or not a string
  *
  * @example
  * ```typescript
@@ -188,7 +191,7 @@ export function WordCount(str: string): number {
  * ```
  */
 export function CountOccurrences(str: string, substr: string): number {
-	if (!str || !substr) return 0;
+	if (typeof str !== 'string' || typeof substr !== 'string' || !str || !substr) return 0;
 	let count = 0;
 	let pos = 0;
 	while ((pos = str.indexOf(substr, pos)) !== -1) {

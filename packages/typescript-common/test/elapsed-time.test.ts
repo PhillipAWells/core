@@ -77,9 +77,9 @@ describe('ElapsedTime formatting', () => {
 	it('applies custom labels', () => {
 		const unitLabels = { minute: ' minutos', second: ', s' };
 		expect(ElapsedTime.Format(61_000, 'concise', { unitLabels })).toBe('1 minutos 1, s');
-		expect(ElapsedTime.Format(61_000, 'concise', { unitLabels: { minute: 'M' } })).toBe('1 M ');
-		expect(ElapsedTime.Format(61_000, 'concise', { unitLabels: { minute: (n) => `min${n}` } })).toBe('1 min1 ');
-		expect(ElapsedTime.Format(61_000, 'time', { unitLabels: { minute: 'm' } })).toBe('');
+		expect(ElapsedTime.Format(61_000, 'concise', { unitLabels: { minute: 'M' } })).toBe('1 M 1s');
+		expect(ElapsedTime.Format(61_000, 'concise', { unitLabels: { minute: (n) => `min${n}` } })).toBe('1 min1 1s');
+		expect(ElapsedTime.Format(61_000, 'time', { unitLabels: { minute: 'm' } })).toBe('0:1m');
 		expect(ElapsedTime.Format(61_000, 'medium', { unitLabels: { minute: 'm', second: 's' } })).toBe('1 m 1 s');
 	});
 	it('treats copies of the default label sets as default labels', () => {

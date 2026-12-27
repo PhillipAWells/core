@@ -1,3 +1,5 @@
+import { assertCount } from '../internal/assert-count.js';
+
 /**
  * Returns a single random element from an array.
  *
@@ -22,6 +24,7 @@ export function ArraySample<T>(array: readonly T[]): T | undefined;
  * @param n - How many elements to sample
  * @param random - Optional custom RNG function (returns number between 0 and 1). Defaults to `Math.random`.
  * @returns An array of `n` randomly selected elements. Returns `[]` if `array` is `null`, `undefined`, or empty.
+ * @throws {Error} If `n` is negative, fractional or `NaN`
  *
  * @example
  * ```typescript
@@ -32,6 +35,7 @@ export function ArraySample<T>(array: readonly T[]): T | undefined;
 export function ArraySample<T>(array: readonly T[], n: number, random?: () => number): T[];
 export function ArraySample<T>(array: readonly T[], n?: number, random?: () => number): T | T[] | undefined {
 	const rng = random ?? Math.random;
+	if (n !== undefined) assertCount(n, 'ArraySample n');
 	if (!array || array.length === 0) {
 		return n !== undefined ? [] : undefined;
 	}

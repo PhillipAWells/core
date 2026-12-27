@@ -1,3 +1,4 @@
+import { isPlainObject } from '../internal/is-plain-object.js';
 import { FilterDangerousKeys } from './security-utils.js';
 import type { TObjectTransformer } from './types.js';
 /**
@@ -77,7 +78,8 @@ function _cloneInternal(obj: unknown, visited: WeakSet<object>): unknown {
 		return result;
 	}
 	// Handle plain objects only
-	if (Object.getPrototypeOf(obj) === null || (obj as object).constructor === Object) {
+	// Decided by the prototype: an own `constructor` property is a dropped key, not a type
+	if (isPlainObject(obj)) {
 		// Security: Filter out dangerous keys
 		const safeObj: Record<string, unknown> = FilterDangerousKeys(obj as Record<string, unknown>);
 		const copy: Record<string, unknown> = {};

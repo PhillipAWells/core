@@ -38,6 +38,11 @@ export function ObjectHasCircularReference(obj: unknown): boolean {
 			seen.delete(value);
 			return false;
 		}
+		// Maps and Sets hold values outside their properties
+		if (value instanceof Map || value instanceof Set) {
+			const contents: unknown[] = value instanceof Map ? [...value.keys(), ...value.values()] : [...value];
+			if (contents.some(detectCircular)) return true;
+		}
 		// For objects, check each own enumerable property
 		const keys = Object.keys(value);
 		for (const key of keys) {

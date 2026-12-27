@@ -1,3 +1,4 @@
+import { defineValue } from '../internal/define-value.js';
 /**
  * Flattens a nested object into a single-level object, joining nested keys
  * with `separator` (default: `'.'`).
@@ -30,10 +31,13 @@ function flattenRecursive(obj: Record<string, unknown>, separator: string, prefi
 	for (const key of Object.keys(obj)) {
 		const value = obj[key];
 		const newKey = prefix ? `${prefix}${separator}${key}` : key;
-		if (value !== null && typeof value === 'object' && !Array.isArray(value) && !(value instanceof Date)) {
-			Object.assign(result, flattenRecursive(value as Record<string, unknown>, separator, newKey));
+		// Arrays and built-ins such as Date, Map, Set and RegExp are kept as values
+		if (value !== null && typeof value === 'object' && Object.prototype.toString.call(value) === '[object Object]') {
+			for (const [flatKey, flatValue] of Object.entries(flattenRecursive(value as Record<string, unknown>, separator, newKey))) {
+				defineValue(result, flatKey, flatValue);
+			}
 		} else {
-			result[newKey] = value;
+			defineValue(result, newKey, value);
 		}
 	}
 	return result;

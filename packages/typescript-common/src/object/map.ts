@@ -1,3 +1,4 @@
+import { defineValue } from '../internal/define-value.js';
 import type { TPropertyMapper } from './types.js';
 
 /**
@@ -34,7 +35,7 @@ export function MapObject<T extends object>(obj: T, mapper: TPropertyMapper<T>):
 	for (const key in obj) {
 		if (Object.hasOwn(obj, key)) {
 			const value = obj[key];
-			result[key] = mapper(key, value);
+			defineValue(result, key, mapper(key, value));
 		}
 	}
 	return result;

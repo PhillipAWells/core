@@ -1,3 +1,4 @@
+import { defineValue } from '../internal/define-value.js';
 /**
  * Sorts the enumerable keys of an object in ascending order.
  *
@@ -37,7 +38,7 @@ export function ObjectSortKeys<T extends Record<string, unknown>>(object: T): T 
 		})
 		.reduce(
 			(entry, key) => {
-				entry[key] = object[key];
+				defineValue(entry, key, object[key]);
 				return entry;
 			},
 			{} as Record<string, unknown>,

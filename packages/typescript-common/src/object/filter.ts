@@ -1,3 +1,4 @@
+import { defineValue } from '../internal/define-value.js';
 import { ObjectEquals } from './equals.js';
 import { IsPropertyPathSafe } from './security-utils.js';
 import { ObjectGetPropertyByPath } from './property-paths.js';
@@ -47,6 +48,10 @@ function compareValuesForFilter(objValue: unknown, filterValue: unknown, caseIns
 		filterValue !== null &&
 		!Array.isArray(filterValue)
 	) {
+		// A Date, Map, Set, etc. has no own keys, so as a "subset" it would match any object
+		if (Object.prototype.toString.call(filterValue) !== '[object Object]') {
+			return ObjectEquals(objValue, filterValue);
+		}
 		return ObjectFilter(objValue, filterValue as Record<string, unknown>, { useDeepEqual: true, caseInsensitiveStrings });
 	}
 	// Use deep equality if requested; otherwise use strict equality
@@ -224,7 +229,7 @@ export function FilterObject<T extends object>(obj: T, predicate: TPropertyFilte
 		if (Object.hasOwn(obj, key)) {
 			const value = obj[key];
 			if (predicate(key, value)) {
-				result[key] = value;
+				defineValue(result, key, value);
 			}
 		}
 	}
