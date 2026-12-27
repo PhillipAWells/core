@@ -19,11 +19,15 @@ import type { TTransform } from './types.js';
  */
 export function ArraySortBy<T>(array: readonly T[], keyFn: TTransform<T, string | number>, direction: 'asc' | 'desc' = 'asc'): T[] {
 	if (array === null || array === undefined) return [];
-	return [...array].sort((a, b) => {
-		const keyA = keyFn(a);
-		const keyB = keyFn(b);
+	// Each key is computed once. As with Array.prototype.sort, `undefined` items go last without a key
+	const items = [...array];
+	const defined = items.filter((item) => item !== undefined);
+	if (defined.length < 2) return [...defined, ...items.filter((item) => item === undefined)];
+	const keyed = defined.map((item) => [keyFn(item), item] as const);
+	keyed.sort(([keyA], [keyB]) => {
 		if (keyA < keyB) return direction === 'asc' ? -1 : 1;
 		if (keyA > keyB) return direction === 'asc' ? 1 : -1;
 		return 0;
 	});
+	return [...keyed.map(([, item]) => item), ...items.filter((item) => item === undefined)];
 }

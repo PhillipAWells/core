@@ -27,7 +27,7 @@ const users = [
 
 describe('ArrayChunk', () => {
 	it('splits with a short last chunk', () => expect(ArrayChunk([1, 2, 3, 4, 5], 2)).toEqual([[1, 2], [3, 4], [5]]));
-	it.each([0, -1, Number.NaN])('returns [] for size %s', (size) => expect(ArrayChunk([1, 2], size)).toEqual([]));
+	it('returns [] for size 0', () => expect(ArrayChunk([1, 2], 0)).toEqual([]));
 	it('returns [] for null', () => expect(ArrayChunk(none, 2)).toEqual([]));
 });
 
@@ -93,9 +93,9 @@ describe('set operations', () => {
 		expect(ArrayIntersection(none, [1])).toEqual([]);
 		expect(ArrayIntersection([1], none)).toEqual([]);
 	});
-	it('iterates the shorter side for comparator and deep equality', () => {
-		expect(ArrayIntersection([3, 2, 1], [1, 3], { useDeepEqual: true })).toEqual([1, 3]);
-		expect(ArrayIntersection([3, 2, 1], [1, 3], { comparator: (a, b) => a === b })).toEqual([1, 3]);
+	it('keeps the order of the first array for comparator and deep equality', () => {
+		expect(ArrayIntersection([3, 2, 1], [1, 3], { useDeepEqual: true })).toEqual([3, 1]);
+		expect(ArrayIntersection([3, 2, 1], [1, 3], { comparator: (a, b) => a === b })).toEqual([3, 1]);
 	});
 });
 

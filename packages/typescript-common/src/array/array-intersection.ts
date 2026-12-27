@@ -12,7 +12,7 @@ import type { TArrayComparisonOptions } from './types.js';
  * @param options.comparator - Custom function to determine if elements are equal (optional)
  * @param options.useDeepEqual - Use deep equality for comparison (optional)
  * @param options.keyFn - Optional function to extract a primitive key for O(n+m) Set-based lookup. When provided, enables efficient comparison by mapping each item to a key that can be stored in a Set. Example: `{ keyFn: item => item.id }` for objects with a unique id field.
- * @returns Array containing elements present in both arrays. Returns `[]` if either `array1` or `array2` is `null`, `undefined`, or an empty array.
+ * @returns The elements of `array1`, in their original order, that are present in `array2`. Returns `[]` if either `array1` or `array2` is `null`, `undefined`, or an empty array.
  *
  * @remarks
  * Complexity varies by strategy: reference equality and `keyFn` paths are O(n+m) using Set/Map backing,
@@ -62,18 +62,14 @@ export function ArrayIntersection<T>(array1: readonly T[], array2: readonly T[],
 		return array1.filter((item) => set2.has(keyFn(item)));
 	}
 	if ('comparator' in options && options.comparator !== undefined) {
-		// Use custom comparator
-		// Optimize by checking smaller array to reduce comparisons from n*m to min(n,m)*max(n,m)
-		const [smaller, larger] = array1.length <= array2.length ? [array1, array2] : [array2, array1];
-		return smaller.filter((item) => larger.some((otherItem) => options.comparator(item, otherItem)));
+		// Use custom comparator. Always filter array1 so that its order and items are kept.
+		return array1.filter((item) => array2.some((otherItem) => options.comparator(item, otherItem)));
 	}
 	if (options.useDeepEqual) {
-		// Use deep equality
-		// Optimize by checking smaller array
+		// Use deep equality. Always filter array1 so that its order and items are kept.
 		// PERFORMANCE NOTE: This nested .some() call is O(n*m) where n and m are array lengths.
 		// For large arrays using deep equality, this can be 100-1000x slower than necessary.
-		const [smaller, larger] = array1.length <= array2.length ? [array1, array2] : [array2, array1];
-		return smaller.filter((item) => larger.some((otherItem) => ObjectEquals(item, otherItem)));
+		return array1.filter((item) => array2.some((otherItem) => ObjectEquals(item, otherItem)));
 	}
 	// Fallback (should not reach here with proper type narrowing)
 	const set2 = new Set(array2);

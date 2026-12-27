@@ -1,3 +1,4 @@
+import { defineValue } from '../internal/define-value.js';
 import { ObjectEquals } from './equals.js';
 /** Describes the differences between two objects at the top level. */
 export interface IObjectDiffResult {
@@ -57,14 +58,14 @@ export function ObjectDiff(objA: Record<string, unknown>, objB: Record<string, u
 		allKeys.add(key);
 	}
 	for (const key of allKeys) {
-		const inA = Object.hasOwn(objA, key);
-		const inB = Object.hasOwn(objB, key);
+		const inA = Object.prototype.hasOwnProperty.call(objA, key);
+		const inB = Object.prototype.hasOwnProperty.call(objB, key);
 		if (inA && !inB) {
-			result.removed[key] = objA[key];
+			defineValue(result.removed, key, objA[key]);
 		} else if (!inA && inB) {
-			result.added[key] = objB[key];
+			defineValue(result.added, key, objB[key]);
 		} else if (!ObjectEquals(objA[key], objB[key])) {
-			result.changed[key] = { from: objA[key], to: objB[key] };
+			defineValue(result.changed, key, { from: objA[key], to: objB[key] });
 		}
 	}
 	return result;

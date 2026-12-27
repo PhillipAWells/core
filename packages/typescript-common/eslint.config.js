@@ -16,5 +16,12 @@ export default tseslint.config(
 		files: ['src/function/types.ts'],
 		rules: { '@typescript-eslint/no-explicit-any': 'off' },
 	},
+	{
+		// Some supported engines lack Object.hasOwn.
+		files: ['src/**/*.ts'],
+		rules: {
+			'no-restricted-properties': ['error', { object: 'Object', property: 'hasOwn', message: 'Use Object.prototype.hasOwnProperty.call.' }],
+		},
+	},
 	prettier,
 );

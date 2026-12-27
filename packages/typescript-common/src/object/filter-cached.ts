@@ -1,3 +1,4 @@
+import { describeValue } from '../internal/cache-key.js';
 import { ObjectFilter } from './filter.js';
 import { ObjectHash } from './hash.js';
 import { LRUCache } from '../lru-cache.js';
@@ -13,17 +14,18 @@ import type { ICachedObjectFilterOptions, TCachedObjectFilterFunction } from './
  *
  * @template T - The object type being filtered
  * @param options - Configuration for both the cache and the underlying filter
- * @returns A cached filter function `(cursor, filter) => Promise<boolean>` that returns
+ * @returns A cached filter function `(cursor, filter) => boolean` that returns
  * `true` if the object matches the filter criteria, or `false` if it does not. An empty
  * filter argument (no properties) matches all objects.
- * @warning Filter objects with function-valued properties are not safely cacheable because
- * {@link ObjectHash} cannot deterministically hash function references. Two different function
- * instances with identical behavior will hash to different values, bypassing the cache and
- * potentially causing unexpected behavior. Avoid passing filters with methods or callbacks.
+ * @remarks
+ * Functions in the filter or object are told apart by identity, so a new function instance is a
+ * cache miss. A function is assumed to return the same answer for the same value: one that reads
+ * changing outside state gets stale results. Objects containing cycles, class instances or
+ * accessors are filtered without caching.
  * @example
  * ```typescript
  * const cachedFilter = ObjectFilterCached<User>({ maxCacheSize: 500 });
- * const isAdmin = await cachedFilter(user, { role: 'admin' });
+ * const isAdmin = cachedFilter(user, { role: 'admin' });
  * ```
  */
 export function ObjectFilterCached<T extends object>(options: ICachedObjectFilterOptions = {}): TCachedObjectFilterFunction<T> {
@@ -42,38 +44,26 @@ export function ObjectFilterCached<T extends object>(options: ICachedObjectFilte
 		if (!filter || typeof filter !== 'object') {
 			return true; // Empty filter matches everything
 		}
-		// Generate a full hash as the cache key for this filter
-		const filterKey = ObjectHash(filter);
-		// Generate a full hash as the cache key for the object being filtered
-		let objectKey: string;
-		try {
-			objectKey = ObjectHash(cursor);
-		} catch (e) {
-			// Only catch circular reference errors; re-throw all other errors
-			if (e instanceof Error && e.message.includes('circular')) {
-				// If object has circular references, skip caching and compute directly
-				const filterOptions = {
-					useDeepEqual,
-					caseInsensitiveStrings,
-					validatePaths,
-				};
-				return ObjectFilter(cursor, filter, filterOptions);
-			}
-			throw e;
+		const filterOptions = {
+			useDeepEqual,
+			caseInsensitiveStrings,
+			validatePaths,
+		};
+		// Describe both by content, telling functions apart by identity
+		const filterDescription = describeValue(filter);
+		const objectDescription = describeValue(cursor);
+		// Cycles, class instances and accessors cannot be described: compute directly
+		if (filterDescription === undefined || objectDescription === undefined) {
+			return ObjectFilter(cursor, filter, filterOptions);
 		}
 		// Composite cache key: filterKey:objectKey
-		const compositeKey = `${filterKey}:${objectKey}`;
+		const compositeKey = `${ObjectHash(filterDescription)}:${ObjectHash(objectDescription)}`;
 		// Check if we have a cached result
 		if (cache.has(compositeKey)) {
 			// has() guard guarantees presence — use type assertion instead of ! (ESLint: no-non-null-assertion)
 			return cache.get(compositeKey)!;
 		}
 		// Calculate the result
-		const filterOptions = {
-			useDeepEqual,
-			caseInsensitiveStrings,
-			validatePaths,
-		};
 		const result = ObjectFilter(cursor, filter, filterOptions);
 		// Cache the result
 		cache.set(compositeKey, result);

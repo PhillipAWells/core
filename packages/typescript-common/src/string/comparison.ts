@@ -17,7 +17,8 @@
  * @see {@link Capitalize}
  */
 export function StringEquals(a: string, b: string, caseInsensitive: boolean = false): boolean {
-	if (caseInsensitive) {
+	// Non-strings have no case: they are compared as they are.
+	if (caseInsensitive && typeof a === 'string' && typeof b === 'string') {
 		// Note: toLowerCase() allocates a new string per call.
 		// For performance-critical loops (>1000 calls/sec), consider:
 		// a.localeCompare(b, undefined, { sensitivity: 'accent' }) which avoids allocations.

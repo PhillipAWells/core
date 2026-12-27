@@ -72,9 +72,9 @@ export function ObjectGetPropertyByPath<T = unknown>(obj: unknown, path: string,
 		if (result === null || result === undefined || typeof result !== 'object') {
 			return defaultValue;
 		}
-		// Use Object.hasOwn to prevent prototype chain access
+		// Own properties only, to prevent prototype chain access
 		const resultObj = result as Record<string, unknown>;
-		if (!Object.hasOwn(resultObj, key)) {
+		if (!Object.prototype.hasOwnProperty.call(resultObj, key)) {
 			return defaultValue;
 		}
 		result = resultObj[key];
@@ -97,7 +97,9 @@ export function ObjectGetPropertyByPath<T = unknown>(obj: unknown, path: string,
  * @param value - Value to set at the specified path
  * @remarks Never throws. Silently no-ops (leaves `obj` unmodified) if `obj` is not an object,
  *   `path` is empty, or `path`/any of its segments are unsafe (`__proto__`, `constructor`,
- *   `prototype`, path traversal, etc.) — see the safe-handling example below.
+ *   `prototype`, path traversal, etc.) — see the safe-handling example below. A property that cannot
+ *   be written (frozen object, read-only member, getter without a setter, array `length` given an
+ *   object) is left as it is; intermediate objects created before reaching it remain.
  *
  * @example
  * ```typescript
@@ -162,16 +164,21 @@ export function ObjectSetPropertyByPath<T = unknown>(obj: unknown, path: string,
 	if (!IsPropertyKeySafe(lastKey)) {
 		return;
 	}
-	let current = obj as Record<string, unknown>;
-	for (const key of keys) {
-		// Security check for each intermediate key
-		if (!IsPropertyKeySafe(key)) {
-			return;
-		}
-		if (current[key] === null || current[key] === undefined || typeof current[key] !== 'object') {
-			current[key] = {};
-		}
-		current = current[key] as Record<string, unknown>;
+	// Security check for each intermediate key, before anything is written
+	if (!keys.every((key) => IsPropertyKeySafe(key))) {
+		return;
 	}
-	current[lastKey] = value;
+	try {
+		let current = obj as Record<string, unknown>;
+		for (const key of keys) {
+			// Own properties only: never write into an inherited object
+			if (!Object.prototype.hasOwnProperty.call(current, key) || current[key] === null || typeof current[key] !== 'object') {
+				current[key] = {};
+			}
+			current = current[key] as Record<string, unknown>;
+		}
+		current[lastKey] = value;
+	} catch {
+		// The property cannot be written
+	}
 }

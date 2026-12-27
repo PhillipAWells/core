@@ -115,10 +115,10 @@ describe('cached variants', () => {
 		expect(filter({ a: 1 }, none)).toBe(true);
 		expect(DEFAULT_CACHED_OBJECT_MAX_SIZE).toBe(1000);
 	});
-	it('computes directly for circular objects and rethrows other hash errors', () => {
+	it('computes directly for circular objects and accepts bigint values', () => {
 		const filter = ObjectFilterCached();
 		expect(filter(cycle(), { a: 1 })).toBe(true);
-		expect(() => filter({ n: 1n }, { a: 1 })).toThrow(/Cannot hash object/);
+		expect(filter({ n: 1n }, { n: 1n })).toBe(true);
 	});
 	it('caches mapping results by mapper key', () => {
 		const map = MapObjectCached<{ a: number }>();
@@ -129,10 +129,10 @@ describe('cached variants', () => {
 		expect(mapper).toHaveBeenCalledTimes(2);
 		expect(map(none as never, mapper)).toEqual({});
 	});
-	it('maps circular objects without caching and rethrows other hash errors', () => {
+	it('maps circular objects without caching and accepts bigint values', () => {
 		const map = MapObjectCached<Record<string, unknown>>();
 		expect(Object.keys(map(cycle(), () => 0))).toEqual(['a', 'self']);
-		expect(() => map({ n: 1n }, () => 0)).toThrow(/Cannot hash object/);
+		expect(map({ n: 1n }, () => 0)).toEqual({ n: 0 });
 	});
 });
 

@@ -30,8 +30,8 @@ describe('zod schemas', () => {
 		expect(JSON_SERIALIZABLE_SCHEMA.safeParse({ a: () => 1 }).success).toBe(false);
 		expect(JSON_OBJECT_SCHEMA.safeParse([1]).success).toBe(false);
 	});
-	it('converts date strings without validating them', () => {
+	it('converts ISO date strings', () => {
 		expect(JSON_DATE_SCHEMA.parse('2020-01-02T00:00:00.000Z')).toEqual(new Date('2020-01-02T00:00:00.000Z'));
-		expect(JSON_DATE_SCHEMA.parse('junk').getTime()).toBeNaN();
+		expect(JSON_DATE_SCHEMA.safeParse('junk').success).toBe(false);
 	});
 });

@@ -1,7 +1,11 @@
+import { defineValue } from './internal/define-value.js';
+import { IsPropertyKeySafe } from './object/security-utils.js';
+
 /**
  * Sanitizes a JSON Schema object by recursively removing all keys that start with "$".
  * This prevents Mongoose Map field errors when storing JSON Schema definitions with
- * metadata properties like $schema, $id, $defs, etc.
+ * metadata properties like $schema, $id, $defs, etc. The keys `__proto__`, `constructor`
+ * and `prototype` are removed too.
  *
  * @param schema - The JSON Schema object to sanitize
  * @returns The sanitized schema object, or `{}` if the input is not a plain object (e.g., primitives or arrays at root level).
@@ -37,8 +41,9 @@ function sanitizeJsonSchemaInternal(schema: unknown): unknown {
 	}
 	const cleanSchema: Record<string, unknown> = {};
 	for (const [key, value] of Object.entries(schema)) {
-		if (!key.startsWith('$')) {
-			cleanSchema[key] = sanitizeJsonSchemaInternal(value);
+		// Dangerous keys are dropped, as the other sanitisers do
+		if (!key.startsWith('$') && IsPropertyKeySafe(key)) {
+			defineValue(cleanSchema, key, sanitizeJsonSchemaInternal(value));
 		}
 	}
 	return cleanSchema;

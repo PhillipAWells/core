@@ -1,4 +1,6 @@
-// cyrb53-style hash mixing constants (chosen for good avalanche properties)
+import { ObjectUtilsError } from '../error/object-utils-error.js';
+import { ObjectHasCircularReference } from './has-circular-reference.js';
+// The hash follows cyrb53 by bryc (public domain).
 const HASH_SEED_1 = 0xdeadbeef;
 const HASH_SEED_2 = 0x41c6ce57;
 const HASH_MUL_1 = 2654435761;
@@ -62,14 +64,22 @@ export function ObjectHash(obj: unknown, hashFunction?: (data: string) => string
 	try {
 		jsonString = JSON.stringify(obj);
 	} catch (e) {
-		if (e instanceof TypeError && e.message.includes('circular')) {
-			throw new Error('Cannot hash object with circular references', { cause: e });
+		if (e instanceof TypeError && ObjectHasCircularReference(obj)) {
+			throw new ObjectUtilsError('Cannot hash object with circular references', {
+				code: ObjectUtilsError.Code.CIRCULAR_REFERENCE,
+				cause: e,
+			});
 		}
-		throw new Error('Cannot hash object: JSON.stringify failed', { cause: e });
+		throw new ObjectUtilsError('Cannot hash object: JSON.stringify failed', {
+			code: ObjectUtilsError.Code.SERIALIZATION_FAILED,
+			cause: e instanceof Error ? e : undefined,
+		});
 	}
 	// Handle cases where JSON.stringify returns undefined
 	if (jsonString === undefined) {
-		throw new Error('Cannot hash object: JSON.stringify returned undefined');
+		throw new ObjectUtilsError('Cannot hash object: JSON.stringify returned undefined', {
+			code: ObjectUtilsError.Code.SERIALIZATION_FAILED,
+		});
 	}
 	return hashFunction ? hashFunction(jsonString) : defaultHash(jsonString);
 }

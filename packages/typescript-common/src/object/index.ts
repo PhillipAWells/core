@@ -26,4 +26,5 @@ export * from './pick.js';
 export * from './property-paths.js';
 export * from './security-utils.js';
 export * from './sort-keys.js';
+export * from './stable-stringify.js';
 export * from './types.js';

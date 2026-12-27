@@ -1,3 +1,4 @@
+import { describeValue } from '../internal/cache-key.js';
 import { LRUCache } from '../lru-cache.js';
 /**
  * Memoizes a function using an LRU cache.
@@ -58,7 +59,8 @@ export function Memoize<T extends (...args: any[]) => any>(
 ): T {
 	const cache = new LRUCache<string, ReturnType<T>>(maxCacheSize);
 	return function memoized(...args: Parameters<T>): ReturnType<T> {
-		const key = keyFn ? keyFn(...args) : JSON.stringify(args);
+		// Arguments that cannot be described faithfully (class instances, cycles) fall back to JSON
+		const key = keyFn ? keyFn(...args) : (describeValue(args) ?? `json:${JSON.stringify(args)}`);
 		if (cache.has(key)) {
 			// PERFORMANCE NOTE: LRUCache.get() calls Map.delete() + Map.set() on every cache hit.
 			// For read-heavy workloads, tracking access timestamps would be faster than

@@ -1,3 +1,4 @@
+import { startTimer, type ITimer } from '../internal/timing.js';
 import type { TAnyFunction } from './types.js';
 
 /**
@@ -33,16 +34,16 @@ export function Debounce<T extends TAnyFunction>(
 ): ((...args: Parameters<T>) => void) & {
 	cancel: () => void;
 } {
-	let timer: ReturnType<typeof setTimeout> | undefined;
+	let timer: ITimer | undefined;
 	function debounced(...args: Parameters<T>): void {
-		clearTimeout(timer);
-		timer = setTimeout(() => {
+		timer?.cancel();
+		timer = startTimer(() => {
 			timer = undefined;
 			fn(...args);
 		}, ms);
 	}
 	debounced.cancel = () => {
-		clearTimeout(timer);
+		timer?.cancel();
 		timer = undefined;
 	};
 	return debounced;

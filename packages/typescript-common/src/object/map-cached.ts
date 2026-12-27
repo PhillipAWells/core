@@ -1,3 +1,4 @@
+import { describeValue } from '../internal/cache-key.js';
 import { MapObject } from './map.js';
 import { ObjectHash } from './hash.js';
 import { LRUCache } from '../lru-cache.js';
@@ -15,20 +16,19 @@ import type { TPropertyMapper, ICachedObjectMapOptions } from './types.js';
  * @returns A cached map function with parameters:
  *   - `cursor` - The object to be mapped
  *   - `mapper` - Function to map each property value
- *   - `mapperKey` - Optional stable string identifier for the mapper. When omitted,
- *     `Function.toString()` is used as the cache key, which may cause cache collisions
- *     for closures with identical source text but different captured variables.
- *     Always provide an explicit `mapperKey` when the mapper captures mutable state.
+ *   - `mapperKey` - Optional stable string identifier for the mapper. Mappers given the same
+ *     key share cached results. When omitted, the mapper is identified by the function itself,
+ *     so a new function instance is a cache miss.
  *
- * @warning When `mapperKey` is not provided, the function uses `Function.toString()` as
- * the cache key. This approach is expensive for large functions and causes cache collisions
- * for closures with identical source code but different captured values. Always supply an
- * explicit `mapperKey` to avoid unexpected cache behavior.
+ * @remarks
+ * A mapper that reads changing outside state gets stale results; give it an explicit
+ * `mapperKey` that reflects that state. Objects containing cycles, class instances or accessors
+ * are mapped without caching.
  *
  * @example
  * ```typescript
  * const cachedMap = MapObjectCached<User>();
- * const display = await cachedMap(user, (key, value) => String(value));
+ * const display = cachedMap(user, (key, value) => String(value));
  * ```
  */
 export function MapObjectCached<T extends object>(
@@ -41,26 +41,18 @@ export function MapObjectCached<T extends object>(
 		if (!cursor || typeof cursor !== 'object') {
 			return {} as Record<keyof T, unknown>;
 		}
-		// Use the explicitly provided mapperKey when available.
-		// NOTE: When mapperKey is not provided, uses Function.toString() as cache key.
-		// This is expensive for large functions and causes cache collisions for closures
-		// with identical source code but different captured values.
-		// Always provide explicit mapperKey for correct behavior.
-		const resolvedMapperKey = mapperKey ?? mapper.toString();
-		// Generate a full hash as the cache key for the object being mapped
-		let objectKey: string;
-		try {
-			objectKey = ObjectHash(cursor);
-		} catch (e) {
-			// Only catch circular reference errors; re-throw all other errors
-			if (e instanceof Error && e.message.includes('circular')) {
-				// If object has circular references, skip caching and compute directly
-				return MapObject(cursor, mapper);
-			}
-			throw e;
+		// An explicit mapperKey identifies the mapper; otherwise the function's identity does.
+		const mapperDescription = mapperKey === undefined ? describeValue(mapper) : `key${describeValue(mapperKey)}`;
+		const objectDescription = describeValue(cursor);
+
+		// Cycles, class instances and accessors cannot be described: compute directly
+		if (objectDescription === undefined) {
+			return MapObject(cursor, mapper);
 		}
+
 		// Composite cache key: mapperKey:objectKey
-		const compositeKey = `${resolvedMapperKey}:${objectKey}`;
+		const compositeKey = `${mapperDescription}:${ObjectHash(objectDescription)}`;
+
 		// Check if we have a cached result
 		if (cache.has(compositeKey)) {
 			// has() guard guarantees presence — use type assertion instead of ! (ESLint: no-non-null-assertion)

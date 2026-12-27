@@ -46,7 +46,7 @@ describe('Stopwatch', () => {
 		expect(watch.Elapsed.TotalMilliseconds).toBe(50);
 		expect(watch.Running).toBe(false);
 		expect(watch.Resume()?.timestamp).toBe(1100);
-		expect(watch.Elapsed.TotalMilliseconds).toBe(100);
+		expect(watch.Elapsed.TotalMilliseconds).toBe(50);
 		expect(watch.Resume()).toBeUndefined();
 	});
 	it('records clicks and laps, then resets', () => {

@@ -1,5 +1,5 @@
 import { SemVer } from 'semver';
-import { z } from 'zod/v4';
+import { z } from 'zod';
 /**
  * Zod schema for MongoDB ObjectId validation.
  *
@@ -15,6 +15,20 @@ import { z } from 'zod/v4';
  * const result = OBJECT_ID_SCHEMA.safeParse('invalid');
  * // { success: false, error: ZodError }
  */
+// YYYY-MM-DD, optionally followed by a time and a UTC offset.
+const ISO_DATE_REGEX =
+	/^(?<day>(?:\d{4}|[+-]\d{6})-\d{2}-\d{2})(?:[Tt ](?:[01]\d|2[0-4]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:[Zz]|[+-](?:[01]\d|2[0-3]):?[0-5]\d)?)?$/;
+
+function parseIsoDate(text: string): Date | undefined {
+	const day = ISO_DATE_REGEX.exec(text)?.groups?.['day'];
+	if (day === undefined) return undefined;
+	// Date rolls an impossible day such as 02-30 over into the next month, so compare it back.
+	const midnight = new Date(day);
+	if (Number.isNaN(midnight.getTime()) || !midnight.toISOString().startsWith(day)) return undefined;
+	const date = new Date(text);
+	return Number.isNaN(date.getTime()) ? undefined : date;
+}
+
 export const OBJECT_ID_SCHEMA: z.ZodString = z.string().regex(/^[a-f\d]{24}$/i, 'Invalid ObjectId');
 
 /**
@@ -168,22 +182,27 @@ export const JSON_OBJECT_SCHEMA: z.ZodRecord<
 /**
  * Zod schema for JSON date string validation.
  *
- * Transforms date strings into Date instances. Accepts any string format recognized by the Date constructor
- * (ISO 8601, timestamp, etc.). Note that invalid date strings produce Invalid Date objects (NaN value)
- * rather than throwing errors.
+ * Transforms ISO 8601 date strings (`YYYY-MM-DD`, optionally with a time and UTC offset) into
+ * Date instances. Any other text, including an impossible date such as `2024-02-30`, is rejected.
  *
  * @returns {z.ZodType<Date>} Zod schema that parses and transforms strings to Date instances
- *
- * @remarks
- * Invalid date strings produce Invalid Date objects (NaN value), not errors. Use `.refine(d => !isNaN(d.getTime()))`
- * if you need to reject invalid dates and only accept valid date strings.
  *
  * @example
  * const date = JSON_DATE_SCHEMA.parse('2024-01-15T10:30:00Z');
  * console.log(date.getFullYear()); // 2024
  *
  * @example
- * const invalidDate = JSON_DATE_SCHEMA.parse('not-a-date');
- * console.log(invalidDate.getTime()); // NaN
+ * JSON_DATE_SCHEMA.parse('not-a-date'); // throws ZodError
+ * JSON_DATE_SCHEMA.parse('20240115'); // throws ZodError: only the extended format, with `-` and `:`
  */
-export const JSON_DATE_SCHEMA: z.ZodPipe<z.ZodString, z.ZodTransform<Date, string>> = z.string().transform((val) => new Date(val));
+export const JSON_DATE_SCHEMA: z.ZodPipe<z.ZodString, z.ZodTransform<Date, string>> = z.string().transform((val, ctx) => {
+	const date = parseIsoDate(val);
+	if (date === undefined) {
+		ctx.addIssue({
+			code: z.ZodIssueCode.custom,
+			message: `Invalid date string (ISO 8601 expected): "${val}"`,
+		});
+		return z.NEVER;
+	}
+	return date;
+});

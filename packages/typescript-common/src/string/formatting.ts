@@ -1,14 +1,15 @@
+import { assertCount } from '../internal/assert-count.js';
 import type { TFormatParams, TFormatArgs } from './types.js';
 
 // Unicode flag (u) ensures consistent behavior with multi-byte characters (emoji, combining marks).
 const INDEX_PLACEHOLDER_REGEX = /\{(\d+)\}/gu;
 const KEY_PLACEHOLDER_REGEX = /\{(\w+)\}/gu;
 /** Regex to match HTML characters that require escaping. */
+const REGEXP_ESCAPE_REGEX = /[.*+?^${}()|[\]\\]/gu;
 const HTML_ESCAPE_REGEX = /[&<>"']/gu;
 /** Regex to normalize carriage returns and CR+LF sequences to newlines. */
 const CARRIAGE_RETURN_REGEX = /\r\n|\r/gu;
 /** Regex to match HTML tags. */
-const HTML_TAG_REGEX = /<[^>]*>/gu;
 /** Regex to split strings on whitespace for word counting. */
 const WHITESPACE_SPLIT_REGEX = /\s+/u;
 const HTML_ESCAPE_MAP: Record<string, string> = {
@@ -68,7 +69,8 @@ export function FormatString(template: string, params: TFormatParams | TFormatAr
 				});
 			}
 			return template.replace(KEY_PLACEHOLDER_REGEX, (match, key) => {
-				const value = params[key];
+				// Members inherited from Object.prototype (such as `constructor`) are not parameters.
+				const value = Object.prototype.hasOwnProperty.call(params, key) ? params[key] : undefined;
 				return value !== undefined && value !== null ? String(value) : match;
 			});
 		}
@@ -83,6 +85,7 @@ export function FormatString(template: string, params: TFormatParams | TFormatAr
  * @param maxLength - The maximum length before truncation
  * @param ellipsis - The string to append when truncated (default: '...')
  * @returns The truncated string
+ * @throws {Error} If `maxLength` is negative, fractional or `NaN`
  *
  * @example
  * ```typescript
@@ -91,7 +94,9 @@ export function FormatString(template: string, params: TFormatParams | TFormatAr
  * ```
  */
 export function TruncateString(str: string, maxLength: number, ellipsis: string = '...'): string {
-	if (typeof str !== 'string' || maxLength <= 0) return '';
+	if (typeof str !== 'string') return '';
+	assertCount(maxLength, 'TruncateString maxLength');
+	if (maxLength === 0) return '';
 	if (str.length <= maxLength) {
 		return str;
 	}
@@ -102,9 +107,10 @@ export function TruncateString(str: string, maxLength: number, ellipsis: string 
  *
  * @param str - The input string
  * @param length - The target length
- * @param char - The character to pad with (default: ' ')
+ * @param char - The text to pad with, repeated and cut to fit (default: ' ')
  * @param padEnd - If true, pads the end; otherwise, pads the start (default: true)
- * @returns The padded string
+ * @returns The padded string, never longer than `length` unless `str` already is
+ * @throws {Error} If `length` is negative, fractional or `NaN`
  *
  * @example
  * ```typescript
@@ -114,12 +120,9 @@ export function TruncateString(str: string, maxLength: number, ellipsis: string 
  * ```
  */
 export function PadString(str: string, length: number, char: string = ' ', padEnd: boolean = true): string {
-	if (typeof str === 'string' && length > str.length) {
-		const paddingLength = length - str.length;
-		const padding = char.repeat(paddingLength);
-		return padEnd ? str + padding : padding + str;
-	}
-	return str ?? '';
+	if (typeof str !== 'string') return str ?? '';
+	assertCount(length, 'PadString length');
+	return padEnd ? str.padEnd(length, char) : str.padStart(length, char);
 }
 /**
  * Removes all HTML tags from a string.
@@ -134,7 +137,16 @@ export function PadString(str: string, length: number, char: string = ' ', padEn
  */
 export function StripHTML(str: string): string {
 	if (typeof str !== 'string') return '';
-	return str.replace(HTML_TAG_REGEX, '');
+	// A scan, because a regular expression takes quadratic time on many unclosed tags
+	let result = '';
+	let from = 0;
+	for (let open = str.indexOf('<'); open !== -1; open = str.indexOf('<', from)) {
+		const close = str.indexOf('>', open + 1);
+		if (close === -1) break;
+		result += str.slice(from, open);
+		from = close + 1;
+	}
+	return result + str.slice(from);
 }
 /**
  * Returns the plural form of a word based on a count.
@@ -179,7 +191,7 @@ export function WordCount(str: string): number {
  *
  * @param str - The string to search in
  * @param substr - The substring to count
- * @returns The number of occurrences
+ * @returns The number of occurrences; 0 if either argument is empty or not a string
  *
  * @example
  * ```typescript
@@ -188,7 +200,7 @@ export function WordCount(str: string): number {
  * ```
  */
 export function CountOccurrences(str: string, substr: string): number {
-	if (!str || !substr) return 0;
+	if (typeof str !== 'string' || typeof substr !== 'string' || !str || !substr) return 0;
 	let count = 0;
 	let pos = 0;
 	while ((pos = str.indexOf(substr, pos)) !== -1) {
@@ -220,4 +232,26 @@ export function CountOccurrences(str: string, substr: string): number {
 export function EscapeNewlines(s: string): string {
 	if (typeof s !== 'string') return '';
 	return s.replace(CARRIAGE_RETURN_REGEX, '\n').replace(/\n/gu, '\\n');
+}
+
+/**
+ * Escapes all regex metacharacters in a string so it can be safely embedded as a
+ * literal substring inside a `new RegExp(...)` construction, without any of its
+ * characters being interpreted as regex syntax.
+ *
+ * Escapes: `. * + ? ^ $ { } ( ) | [ ] \`. The hyphen is not escaped, so the result is not safe to
+ * embed inside a character class.
+ *
+ * @param str - The input string
+ * @returns The string with all regex metacharacters escaped, or `''` if `str` is not a string
+ *
+ * @example
+ * ```typescript
+ * EscapeRegExp('a.b*c'); // 'a\\.b\\*c'
+ * new RegExp(`^${EscapeRegExp(userInput)}`);
+ * ```
+ */
+export function EscapeRegExp(str: string): string {
+	if (typeof str !== 'string') return '';
+	return str.replace(REGEXP_ESCAPE_REGEX, '\\$&');
 }

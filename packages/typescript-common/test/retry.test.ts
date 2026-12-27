@@ -52,6 +52,8 @@ describe('WithRetry', () => {
 		expect(onError).toHaveBeenCalledWith('raw', expect.objectContaining({ maxRetries: 3 }), 0);
 	});
 	it('never calls the function for a negative retry count', async () => {
-		await expect(WithRetry(failing(0), { maxRetries: -1 })).rejects.toThrow('Max retries exceeded');
+		await expect(WithRetry(failing(0), { maxRetries: -1 })).rejects.toThrow(
+			'WithRetry maxRetries must be a non-negative integer, received -1',
+		);
 	});
 });

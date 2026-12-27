@@ -1,3 +1,4 @@
+import { defineValue } from '../internal/define-value.js';
 /**
  * Creates a new object with only the specified keys from the source object.
  * Type-safe implementation that preserves the original property types.
@@ -52,8 +53,8 @@ export function ObjectPick<T extends object, K extends keyof T>(obj: T, keys: re
 	}
 	return keys.reduce(
 		(result, key) => {
-			if (Object.hasOwn(obj, key)) {
-				result[key] = obj[key];
+			if (Object.prototype.hasOwnProperty.call(obj, key)) {
+				defineValue(result, key, obj[key]);
 			}
 			return result;
 		},

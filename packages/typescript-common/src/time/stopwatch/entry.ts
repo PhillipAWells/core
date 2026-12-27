@@ -21,6 +21,7 @@ import type { Stopwatch } from './stopwatch.js';
  */
 export class StopwatchEntry {
 	private readonly _timestamp: number;
+	private readonly _pausedTime: number;
 	private readonly _stopwatch: Stopwatch | undefined = undefined;
 	private readonly _index: number = -1;
 	/**
@@ -32,9 +33,12 @@ export class StopwatchEntry {
 	 *   and `ElapsedTotal` will always return zero.
 	 * @param index - Zero-based position of this entry within the stopwatch's
 	 *   internal times array. Used to locate the preceding entry for lap calculations.
+	 * @param pausedTime - Milliseconds the stopwatch had spent paused when this entry
+	 *   was recorded; excluded from `Elapsed` and `ElapsedTotal`.
 	 */
-	constructor(_timestamp: number, stopwatch?: Stopwatch, index?: number) {
+	constructor(_timestamp: number, stopwatch?: Stopwatch, index?: number, pausedTime: number = 0) {
 		this._timestamp = _timestamp;
+		this._pausedTime = pausedTime;
 		if (stopwatch) {
 			this._stopwatch = stopwatch;
 			this._index = index ?? 0;
@@ -56,7 +60,8 @@ export class StopwatchEntry {
 		return this._timestamp;
 	}
 	/**
-	 * The elapsed time between this entry and the immediately preceding entry.
+	 * The elapsed time between this entry and the immediately preceding entry,
+	 * not counting time spent paused.
 	 *
 	 * Returns {@link ElapsedTime} with a value of `0` if:
 	 * - This is the first entry in the stopwatch (no previous entry exists), or
@@ -78,11 +83,11 @@ export class StopwatchEntry {
 		if (!previousEntry) {
 			return new ElapsedTime(0);
 		}
-		return new ElapsedTime(this._timestamp - previousEntry.timestamp);
+		return new ElapsedTime(this._timestamp - this._pausedTime - (previousEntry.timestamp - previousEntry._pausedTime));
 	}
 	/**
 	 * The total elapsed time from the very first entry of the parent stopwatch
-	 * up to and including this entry.
+	 * up to and including this entry, not counting time spent paused.
 	 *
 	 * Returns {@link ElapsedTime} with a value of `0` if this entry was created
 	 * without an associated stopwatch or if the stopwatch has no recorded entries.
@@ -103,6 +108,6 @@ export class StopwatchEntry {
 		if (!firstEntry) {
 			return new ElapsedTime(0);
 		}
-		return new ElapsedTime(this._timestamp - firstEntry.timestamp);
+		return new ElapsedTime(this._timestamp - this._pausedTime - firstEntry.timestamp);
 	}
 }

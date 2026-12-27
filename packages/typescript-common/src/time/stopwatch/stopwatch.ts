@@ -24,8 +24,8 @@ export class StopwatchError extends BaseError<TErrorMetadata> {
  * Represents a stopwatch for measuring time intervals.
  *
  * A `Stopwatch` records a chronological list of {@link StopwatchEntry} timestamps
- * and can be started, stopped, paused, resumed, lapped, and reset. The elapsed
- * time is computed from the recorded entries rather than an active timer, so it
+ * and can be started, stopped, paused, resumed, lapped, and reset. Time spent
+ * paused is not counted. The elapsed time is computed from the recorded entries rather than an active timer, so it
  * is always accurate even after the stopwatch has been stopped.
  *
  * @example
@@ -47,6 +47,7 @@ export class Stopwatch {
 	private _times: StopwatchEntry[] = [];
 	private _pausedAt: number | undefined = undefined;
 	private _stopped = false;
+	private _pausedTotal = 0;
 	/**
 	 * Creates a new `Stopwatch` instance.
 	 *
@@ -119,6 +120,7 @@ export class Stopwatch {
 	 *   first entry and `Date.now()`.
 	 * - While the stopwatch is **paused or stopped**, this reflects the time
 	 *   between the first entry and the moment it was paused/stopped.
+	 * - Time spent in earlier pauses is not counted.
 	 * - Returns an {@link ElapsedTime} of `0` if the stopwatch has never been started.
 	 *
 	 * @example
@@ -133,10 +135,7 @@ export class Stopwatch {
 		const current = Date.now();
 		const first = this.First;
 		if (!first) return new ElapsedTime(0);
-		if (this._pausedAt !== undefined) {
-			return new ElapsedTime(this._pausedAt - first.timestamp);
-		}
-		return new ElapsedTime(current - first.timestamp);
+		return new ElapsedTime(current - first.timestamp - this._pausedTime(current));
 	}
 	/**
 	 * A shallow copy of all recorded {@link StopwatchEntry} objects in
@@ -180,15 +179,14 @@ export class Stopwatch {
 	Start(): StopwatchEntry | undefined {
 		if (this.Latest) return this.Latest;
 		this._pausedAt = undefined;
-		const entry = new StopwatchEntry(Date.now(), this, this._times.length);
-		this._times.push(entry);
-		return entry;
+		return this._record(Date.now());
 	}
 	/**
 	 * Stops the stopwatch by recording a final timestamp entry.
 	 *
-	 * - If the stopwatch is currently running, the current time is recorded as
-	 *   the stop entry and `_pausedAt` is set to freeze the elapsed time.
+	 * - If the stopwatch is running or paused, the current time is recorded as
+	 *   the stop entry. The elapsed time freezes now, or stays at the moment of
+	 *   the pause, and `Resume` is no longer allowed.
 	 * - If the stopwatch has already been stopped, the latest entry is returned
 	 *   unchanged (idempotent).
 	 * - If the stopwatch was never started, returns `undefined`.
@@ -208,25 +206,22 @@ export class Stopwatch {
 	Stop(): StopwatchEntry | undefined {
 		const latest = this.Latest;
 		if (!latest) return undefined;
-		if (this._pausedAt === undefined) {
-			// Not stopped yet, so stop it
-			const current = Date.now();
-			this._pausedAt = current;
-			this._stopped = true;
-			const entry = new StopwatchEntry(current, this, this._times.length);
-			this._times.push(entry);
-			return entry;
-		} else {
-			// Already paused or stopped — return latest unchanged (idempotent)
-			return latest;
-		}
+		// Already stopped: return the latest entry unchanged (idempotent)
+		if (this._stopped) return latest;
+		const current = Date.now();
+		// A paused stopwatch stays frozen at the moment it was paused
+		this._pausedAt ??= current;
+		this._stopped = true;
+		return this._record(current);
 	}
+
 	/**
 	 * Pauses the stopwatch, freezing the elapsed time at the current moment.
 	 *
 	 * If the stopwatch has not been started, returns `undefined`. Unlike {@link Stop},
 	 * `Pause` does not record a new timestamp entry — it only sets the internal
 	 * pause marker so that subsequent reads of {@link Elapsed} return a frozen value.
+	 * Pausing an already paused or stopped stopwatch changes nothing.
 	 *
 	 * @returns The latest {@link StopwatchEntry} at the time of pausing, or `undefined`
 	 *   if the stopwatch had not been started.
@@ -244,7 +239,8 @@ export class Stopwatch {
 	Pause(): StopwatchEntry | undefined {
 		const latest = this.Latest;
 		if (!latest) return undefined;
-		this._pausedAt = Date.now();
+		// Pausing again, or after stopping, must not move the frozen moment
+		this._pausedAt ??= Date.now();
 		return latest;
 	}
 	/**
@@ -274,10 +270,9 @@ export class Stopwatch {
 		}
 		if (this._pausedAt === undefined) return undefined;
 		const current = Date.now();
+		this._pausedTotal = this._pausedTime(current);
 		this._pausedAt = undefined;
-		const entry = new StopwatchEntry(current, this, this._times.length);
-		this._times.push(entry);
-		return entry;
+		return this._record(current);
 	}
 	/**
 	 * Records a click entry at the current moment without changing the
@@ -302,16 +297,14 @@ export class Stopwatch {
 			// First click starts the stopwatch
 			this._pausedAt = undefined;
 		}
-		const entry = new StopwatchEntry(current, this, this._times.length);
-		this._times.push(entry);
-		return entry;
+		return this._record(current);
 	}
 	/**
 	 * Records a lap by clicking the stopwatch and returning the elapsed time
 	 * since the previous entry.
 	 *
-	 * Internally calls {@link Click} to record a new entry, then computes the
-	 * difference between the new entry's timestamp and the previous one.
+	 * Internally calls {@link Click} to record a new entry, then returns the
+	 * time between the new entry and the previous one, not counting pauses.
 	 * Returns `ElapsedTime(0)` if this is the very first entry recorded.
 	 *
 	 * @returns An {@link ElapsedTime} representing the lap duration.
@@ -331,7 +324,7 @@ export class Stopwatch {
 		if (!previousLatest) {
 			return new ElapsedTime(0);
 		}
-		return new ElapsedTime(newEntry.timestamp - previousLatest.timestamp);
+		return newEntry.Elapsed;
 	}
 	/**
 	 * Resets the stopwatch to its initial state by clearing all recorded entries
@@ -353,5 +346,17 @@ export class Stopwatch {
 		this._times = [];
 		this._pausedAt = undefined;
 		this._stopped = false;
+		this._pausedTotal = 0;
+	}
+
+	/** Total time spent paused up to `now`, including a pause still in progress. */
+	private _pausedTime(now: number): number {
+		return this._pausedTotal + (this._pausedAt === undefined ? 0 : now - this._pausedAt);
+	}
+
+	private _record(timestamp: number): StopwatchEntry {
+		const entry = new StopwatchEntry(timestamp, this, this._times.length, this._pausedTime(timestamp));
+		this._times.push(entry);
+		return entry;
 	}
 }
