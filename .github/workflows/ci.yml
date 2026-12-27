@@ -20,4 +20,5 @@ jobs:
     uses: PhillipAWells/baseline/.github/workflows/checks.yml@f09792c59ddeb65e9d2dde11fccd3f0250d30674 # v0.1.1
     with:
       working-directory: .
+      node: true
       rust: true
