@@ -8,7 +8,7 @@
 
 ```toml
 [dependencies]
-pawells-common = { git = "https://github.com/PhillipAWells/common", tag = "v4.0.0", features = ["encoding"] }
+pawells-common = { git = "https://github.com/PhillipAWells/foundation", tag = "v4.0.0", features = ["encoding"] }
 ```
 
 ```rust

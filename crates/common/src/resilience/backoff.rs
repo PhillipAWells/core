@@ -25,7 +25,10 @@ pub enum BackoffStrategy {
 /// 1. the base delay follows [`strategy`](Self::strategy);
 /// 2. it is capped at [`max_delay`](Self::max_delay);
 /// 3. jitter of up to `±jitter` times the capped delay is added;
-/// 4. the sum is floored to whole milliseconds and never goes below zero.
+/// 4. the sum is floored to whole milliseconds, never below zero and never above
+///    [`max_delay`](Self::max_delay).
+///
+/// At the cap, upward jitter is therefore cut off: a jittered delay spreads only downwards.
 ///
 /// Configured delays are read as whole milliseconds (sub-millisecond parts are dropped).
 ///
@@ -53,7 +56,7 @@ pub struct Backoff {
     pub strategy: BackoffStrategy,
     /// Delay for the first attempt (attempt `0`).
     pub initial_delay: Duration,
-    /// Upper bound applied before jitter.
+    /// Upper bound of every delay, jitter included.
     pub max_delay: Duration,
     /// Growth factor per attempt for [`BackoffStrategy::Exponential`]; `validate` requires a
     /// finite value of at least `1.0`. Ignored by [`BackoffStrategy::Linear`].
@@ -91,7 +94,7 @@ impl Backoff {
         self
     }
 
-    /// Sets the upper bound applied before jitter.
+    /// Sets the upper bound of every delay, jitter included.
     #[must_use]
     pub fn with_max_delay(mut self, max_delay: Duration) -> Self {
         self.max_delay = max_delay;
@@ -194,7 +197,8 @@ impl Backoff {
         } else {
             0.0
         };
-        let millis = (capped + jitter).floor().max(0.0);
+        // `max` before `min`, so that a NaN sum (only from unvalidated settings) stays zero.
+        let millis = (capped + jitter).floor().max(0.0).min(max);
         // The float-to-integer cast saturates, which is the wanted behaviour for huge values.
         Duration::from_millis(millis as u64)
     }

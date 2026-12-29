@@ -1,6 +1,7 @@
 {
-  "repo": "PhillipAWells/common",
+  "repo": "PhillipAWells/foundation",
   "types": [
+    "node",
     "rust"
   ],
   "visibility": "public",

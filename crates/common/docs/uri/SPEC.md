@@ -4,7 +4,7 @@ Public-API specification and invariants for `pawells_common::uri`. See `README.m
 
 ## Purpose
 
-`pawells_common::uri` decides whether a URI is acceptable as a network endpoint. It parses with the `url` crate, applies a scheme and transport policy, and optionally rejects hosts that are private, loopback, link-local, unspecified or reserved IP addresses, the `localhost` names, and hosts it cannot classify. It performs no I/O: host names are never resolved.
+`pawells_common::uri` decides whether a URI is acceptable as a network endpoint. It parses with the `url` crate, applies a scheme and transport policy, and optionally rejects hosts that are non-public IP addresses, the `localhost` names, and hosts it cannot classify. It performs no I/O: host names are never resolved.
 
 ## Public API
 
@@ -26,7 +26,7 @@ pub const MAX_URI_LENGTH: usize = 8192;
     pub allow_plaintext: bool,
     pub block_private_hosts: bool,
 }
-#[non_exhaustive] pub enum HostClass { Loopback, Private, LinkLocal, UniqueLocal, Unspecified, Reserved, Multicast, Unclassifiable }
+#[non_exhaustive] pub enum HostClass { Loopback, Private, LinkLocal, UniqueLocal, Unspecified, Reserved, Multicast, Unclassifiable, Shared, Broadcast }
 #[non_exhaustive] pub struct PrivateHost { pub hostname: String, pub class: HostClass, pub embedded_ipv4: Option<Ipv4Addr> }
 #[non_exhaustive] pub enum UriError { Invalid { source }, TooLong { length, max }, DisallowedScheme { scheme, allowed }, Insecure { scheme, host }, PrivateHost(PrivateHost), MissingHost { scheme } }
 pub fn strip_userinfo(url: &mut Url);   // clears username and password; a host-less URL is unchanged
@@ -62,7 +62,7 @@ Checks run in this order; the first failure decides the error.
 1. Length (`TooLong`), then parse: `Invalid`.
 2. Scheme in `allowed_schemes`: otherwise `DisallowedScheme` (`allowed` lists the policy's entries, lowercase, without colons).
 3. Plaintext: if the scheme is in `plaintext_schemes` and `allow_plaintext` is `false`: `Insecure`. There is no localhost or private-address exemption. A scheme that is allowed but not plaintext (for example `nats`) is never `Insecure`.
-4. Only when `block_private_hosts` is `true`: a URI without a host or with an empty host (`mailto:`, `urn:`, `file:///`) is `MissingHost`, because there is nothing to check; then, if the host classifies as non-public, `PrivateHost` (`hostname` as `Url::host_str` reports it, with the class and any embedded IPv4 address). A host that cannot be classified (an opaque host that does not parse as a host) is rejected with class `Unclassifiable`.
+4. Only when `block_private_hosts` is `true`: a URI without a host or with an empty host (`mailto:`, `urn:`, `file:///`) is `MissingHost`, because there is nothing to check; then, if the host classifies as non-public, `PrivateHost` (`hostname` as `Url::host_str` reports it, with the class and any embedded IPv4 address). A host that cannot be classified is rejected with class `Unclassifiable` and an empty `hostname`.
 
 The private-host block does not force HTTPS. Without the block, a URI without a host (`mailto:ops@10.0.0.1`, `urn:isbn:0451450523`) passes; with it, such a URI is `MissingHost`, so a network scheme cannot slip past the block by omitting the host.
 
@@ -76,7 +76,9 @@ The block is a check on the URI text, not on the connection. A DNS name other th
 | IPv4 `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16` | `Private` |
 | IPv4 `169.254.0.0/16` | `LinkLocal` |
 | IPv4 `0.0.0.0/8` | `Unspecified` |
-| IPv4 `100.64.0.0/10`, `192.0.0.0/24`, `192.0.2.0/24`, `198.51.100.0/24`, `203.0.113.0/24`, `198.18.0.0/15`, `240.0.0.0/4` (includes `255.255.255.255`) | `Reserved` |
+| IPv4 `100.64.0.0/10` (shared address space) | `Shared` |
+| IPv4 `255.255.255.255` | `Broadcast` |
+| IPv4 `192.0.0.0/24` (except `192.0.0.9` and `192.0.0.10`, which are public), `192.0.2.0/24`, `192.88.99.0/24`, `198.51.100.0/24`, `203.0.113.0/24`, `198.18.0.0/15`, the rest of `240.0.0.0/4` | `Reserved` |
 | IPv4 `224.0.0.0/4` | `Multicast` |
 | the names `localhost` and `*.localhost`, either with one trailing dot, any case (RFC 6761 section 6.3) | `Loopback` |
 | IPv6 `::1` | `Loopback` |
@@ -85,8 +87,10 @@ The block is a check on the URI text, not on the connection. A DNS name other th
 | IPv6 `fe80::/10` | `LinkLocal` |
 | IPv6 `fec0::/10` (deprecated site-local) | `Private` |
 | IPv6 `ff00::/8` | `Multicast` |
-| IPv6 `2001:db8::/32` (documentation), `100::/64` (discard-only) | `Reserved` |
-| IPv6 forms that embed an IPv4 address (below) | the class of the embedded IPv4 address, which is reported in `embedded_ipv4`; none when that address is public |
+| IPv6 `2001:db8::/32`, `3fff::/20` (documentation) | `Reserved` |
+| IPv6 `2001::/23` (IETF protocol assignments, including `2001:2::/48` benchmarking and Teredo `2001::/32`), except the sub-allocations IANA lists as globally reachable: `2001:1::1`, `2001:1::2`, `2001:1::3`, `2001:3::/32`, `2001:4:112::/48`, `2001:20::/28`, `2001:30::/28` | `Reserved` |
+| every other IPv6 address outside global unicast `2000::/3`, including `100::/64` and `64:ff9b:1::/48` | `Reserved` |
+| IPv6 forms that embed an IPv4 address (below) | the class of the embedded IPv4 address, which is reported in `embedded_ipv4`; none when that address is public, except that an IPv4-compatible address is then `Reserved` |
 | input that does not parse as a host (see below) | `Unclassifiable` |
 | any other IP address, any other valid DNS name | none |
 
@@ -98,14 +102,13 @@ The IPv6 forms classified by their embedded IPv4 address, and where it sits:
 | IPv4-translated (SIIT) `::ffff:0:0:0/96` | low 32 bits |
 | IPv4-compatible `::/96`, except `::` and `::1` (which keep `Unspecified` and `Loopback`) | low 32 bits |
 | NAT64 well-known `64:ff9b::/96` | low 32 bits |
-| NAT64 local-use `64:ff9b:1::/48` | low 32 bits (read as a `/96` NAT64 prefix) |
 | 6to4 `2002::/16` | bits 16 to 47 (the second and third 16-bit groups) |
 
-Not classified: Teredo (`2001::/32`) embeds an obfuscated client address that is not decoded, so it has no class; DNS names are never resolved. The NAT64 local-use prefix may be deployed with any RFC 6052 prefix length from 48 to 96, which places the IPv4 address elsewhere (for `/48`, bits 48 to 63 and 72 to 87); the address alone does not reveal the length, so only the `/96` layout is decoded and an address embedded under a shorter prefix is not classified by it.
+Not decoded: Teredo (`2001::/32`) embeds an obfuscated client address; the whole prefix is `Reserved`, with no `embedded_ipv4`. The NAT64 local-use prefix `64:ff9b:1::/48` is `Reserved` as a whole, with no `embedded_ipv4`. DNS names are never resolved.
 
-- `classify_host` takes a parsed `Host`. `Ipv4` and `Ipv6` hosts are classified by their address; a `Domain` is re-parsed the way a special-scheme host is, so the opaque host of a non-special scheme (`nats://10.0.0.1`, `nats://0x7f.1`, `nats://2130706433`) is classified as the address it denotes. A `Domain` that does not parse that way (`127.0.0.1%00`, which decodes to a forbidden host code point) is `Unclassifiable`, so `block_private_hosts` rejects it. An empty `Domain` (a URI without a host) has no class. Ordinary names (`nats.internal`, `my_host`, `cache-1.example.com`, names with percent-encoded valid characters) have none.
-- `classify_private_host` takes a URL hostname, not a URL or an authority. A bracketed IPv6 literal is parsed with an optional zone identifier (`%eth0`) ignored. Any other input is read as a URL host would be, so `0x7f.1`, `0177.0.0.1`, `2130706433`, `127.1` and `10.0.0` classify as the IPv4 addresses they denote. Input that does not parse as a valid host is `Unclassifiable`: the empty string, an unbracketed IPv6 address (`::1`), a host with a port (`127.0.0.1:8080`, `[::1]:8080`), an unterminated bracket (`[::1`), padded input (`127.0.0.1 `), a malformed bracketed literal and an invalid IPv4 spelling (`10.0.0.256`). `None` is returned only for valid DNS names and public addresses.
-- `PrivateHost::hostname` is the hostname as passed to `classify_private_host` (a bracketed literal without its zone identifier: `[fe80::1%eth0]` gives `[fe80::1]`), or the normalised form from `Url::host_str` when produced by `secure_uri` (`https://[::ffff:127.0.0.1]` gives `[::ffff:7f00:1]`). When `classify_private_host` returns `Unclassifiable` the hostname is empty, because input that does not parse as a host may carry userinfo or other secrets; `Display` then omits it.
+- `classify_host` takes a parsed `Host`. `Ipv4` and `Ipv6` hosts are classified by their address; a `Domain` is re-parsed the way a special-scheme host is, so the opaque host of a non-special scheme (`nats://10.0.0.1`, `nats://0x7f.1`, `nats://2130706433`) is classified as the address it denotes. A `Domain` that does not parse that way (`127.0.0.1%00`, which decodes to a forbidden host code point) is `Unclassifiable`, so `block_private_hosts` rejects it. So is a name that cannot be a host name: after percent-decoding and IDNA processing it may hold only ASCII letters, digits, `-`, `_` and `.`, with no empty label other than one trailing dot (`10.0.0.1,example.com`, `localhost..` and `a..b` are `Unclassifiable`). Names that break IDNA rules (invalid punycode such as `xn--a`, some names mixing in right-to-left labels, and characters newer than the runtime's Unicode data) are refused here, although the TypeScript package may treat them as public names; none of them is an address. An empty `Domain` (a URI without a host) has no class. Ordinary names (`nats.internal`, `my_host`, `cache-1.example.com`, names with percent-encoded valid characters) have none.
+- `classify_private_host` takes a URL hostname, not a URL or an authority. A bracketed IPv6 literal is parsed with an optional zone identifier (`%eth0`, matching `^[A-Za-z0-9._~-]+$` after the `%`) ignored; any other text after the `%` makes it `Unclassifiable`. Any other input is read as a URL host would be, so `0x7f.1`, `0177.0.0.1`, `2130706433`, `127.1` and `10.0.0` classify as the IPv4 addresses they denote. Input that does not parse as a valid host is `Unclassifiable`: the empty string, an unbracketed IPv6 address (`::1`), a host with a port (`127.0.0.1:8080`, `[::1]:8080`), an unterminated bracket (`[::1`), input holding whitespace, a control character or U+FEFF (`127.0.0.1 `, `\u{feff}example.com`), a malformed bracketed literal, an invalid IPv4 spelling (`10.0.0.256`) and a name that cannot be a host name (see above). `None` is returned only for valid host names and public addresses.
+- `PrivateHost::hostname` is the hostname as passed to `classify_private_host` (a bracketed literal without its zone identifier: `[fe80::1%eth0]` gives `[fe80::1]`), or the normalised form from `Url::host_str` when produced by `secure_uri` (`https://[::ffff:127.0.0.1]` gives `[::ffff:7f00:1]`). For an `Unclassifiable` host, from either function, the hostname is empty, because input that does not parse as a host may carry userinfo or other secrets; `Display` then omits it.
 
 ## Invariants
 
@@ -113,7 +116,7 @@ Not classified: Teredo (`2001::/32`) embeds an obfuscated client address that is
 - Hosts of special schemes (`http`, `https`, `ws`, `wss`, `ftp`, `file`) reach the policy already normalised by the URL parser: hex, octal, decimal-integer and short IPv4 forms are the dotted quad, and IPv6 text is in canonical compressed form. They cannot evade a host rule by spelling. The host of a non-special scheme is kept as written and re-parsed for classification, so every IPv4 spelling of it is recognised too (see `classify_host`).
 - Two meanings of localhost, on purpose. The plaintext exemption of `secure_http_uri` and `secure_ws_uri` matches localhost exactly (the domain `localhost`, `127.0.0.1`, `::1`): `localhost.` (trailing dot), `api.localhost`, `127.0.0.2` and `::ffff:127.0.0.1` are not localhost names there, because an exemption admits as little as possible. Classification (`classify_host`, the private-host block) is broad: every RFC 6761 `localhost` name and all of `127.0.0.0/8` (also embedded in IPv6) is `Loopback`, because a block catches as much as possible.
 - No `UriError` variant, `Display` output or `Debug` output contains the userinfo of the input URI. `Invalid` does not echo the input.
-- `Insecure::host` and the `PrivateHost::hostname` of a `secure_uri` error come from the parsed host, never from the raw input. `classify_private_host` echoes its input only when the input parsed as a host (without a zone identifier), never when it is `Unclassifiable`.
+- `Insecure::host` and the `PrivateHost::hostname` of a `secure_uri` error come from the parsed host, never from the raw input. `classify_private_host` echoes its input only when the input parsed as a host (without a zone identifier). Neither it nor `secure_uri` repeats an `Unclassifiable` host.
 - Library code does not panic and uses no `unsafe`.
 
 ## Errors
@@ -133,5 +136,6 @@ Not classified: Teredo (`2001::/32`) embeds an obfuscated client address that is
 
 ## Design notes
 
-- NAT64 local-use `64:ff9b:1::/48` is read as a `/96` prefix only: the prefix length is not visible in an address, and decoding every RFC 6052 layout would block public addresses whose zero bits decode as `0.0.0.0`.
-- Teredo is deliberately not decoded.
+- NAT64 local-use `64:ff9b:1::/48` is not decoded: it is not globally reachable whatever it carries, and its RFC 6052 prefix length is not visible in an address.
+- The class table matches the TypeScript package; `testdata/vectors/private-hosts.json` and `secure-uri.json` at the repository root are run by both.
+- Teredo is deliberately not decoded; its prefix is `Reserved`.

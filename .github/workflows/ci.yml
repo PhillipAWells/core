@@ -17,7 +17,8 @@ concurrency:
 
 jobs:
   check:
-    uses: PhillipAWells/baseline/.github/workflows/checks.yml@f09792c59ddeb65e9d2dde11fccd3f0250d30674 # v0.1.1
+    uses: PhillipAWells/baseline/.github/workflows/checks.yml@0c0b2aa42306a46b508838491ebb47c8497055f9 # v0.2.0
     with:
       working-directory: .
+      node: true
       rust: true

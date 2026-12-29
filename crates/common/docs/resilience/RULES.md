@@ -25,7 +25,7 @@ Tests: unit tests in `breaker.rs` (epoch API) and `tests/resilience_*.rs`.
 
 ## Backoff, retry and timer
 
-- `Backoff::delay` does not validate; `validate` is separate. Apply jitter after the cap. Read durations as whole milliseconds.
+- `Backoff::delay` does not validate; `validate` is separate. Apply jitter after the cap, then clamp the result to `max_delay` again. Read durations as whole milliseconds.
 - Call `random` only when `jitter > 0` and sanitise its value through `unit_interval`.
 - `validate` requires a finite exponential `multiplier >= 1.0` and ignores it for `Linear`.
 - `Retry::run` must not hold the error across the sleep `await`.

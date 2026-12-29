@@ -1,0 +1,194 @@
+{
+	"description": "Circuit breaker cases, run in order on one breaker per case; atMs is monotonic time. 'start' admits the named call ('admitted' or 'rejected'), which stays pending until 'succeed', 'fail' or 'cancel' (given up, no outcome). Those and 'recordSuccess', 'recordFailure', 'reset' and 'state' expect the state afterwards; 'canExecute' expects a boolean. maxHalfOpenProbes null means no limit.",
+	"cases": [
+		{
+			"name": "consecutive failures open the circuit and a success resets the count",
+			"config": { "failureThreshold": 3, "resetTimeoutMs": 1000, "successThreshold": 1, "maxHalfOpenProbes": 1 },
+			"steps": [
+				{ "atMs": 0, "operation": "recordFailure", "expected": "closed" },
+				{ "atMs": 0, "operation": "recordFailure", "expected": "closed" },
+				{ "atMs": 0, "operation": "recordSuccess", "expected": "closed" },
+				{ "atMs": 0, "operation": "recordFailure", "expected": "closed" },
+				{ "atMs": 0, "operation": "recordFailure", "expected": "closed" },
+				{ "atMs": 0, "operation": "recordFailure", "expected": "open" },
+				{ "atMs": 0, "operation": "canExecute", "expected": false },
+				{ "atMs": 0, "operation": "start", "call": "a", "expected": "rejected" }
+			]
+		},
+		{
+			"name": "failed calls open the circuit",
+			"config": { "failureThreshold": 2, "resetTimeoutMs": 1000, "successThreshold": 1, "maxHalfOpenProbes": 1 },
+			"steps": [
+				{ "atMs": 0, "operation": "start", "call": "a", "expected": "admitted" },
+				{ "atMs": 0, "operation": "start", "call": "b", "expected": "admitted" },
+				{ "atMs": 0, "operation": "fail", "call": "a", "expected": "closed" },
+				{ "atMs": 0, "operation": "fail", "call": "b", "expected": "open" }
+			]
+		},
+		{
+			"name": "half-open once the reset timeout has elapsed",
+			"config": { "failureThreshold": 1, "resetTimeoutMs": 1000, "successThreshold": 1, "maxHalfOpenProbes": 1 },
+			"steps": [
+				{ "atMs": 0, "operation": "recordFailure", "expected": "open" },
+				{ "atMs": 999, "operation": "state", "expected": "open" },
+				{ "atMs": 999, "operation": "canExecute", "expected": false },
+				{ "atMs": 1000, "operation": "state", "expected": "halfOpen" },
+				{ "atMs": 1000, "operation": "canExecute", "expected": true }
+			]
+		},
+		{
+			"name": "a failure recorded while open does not restart the timeout",
+			"config": { "failureThreshold": 1, "resetTimeoutMs": 1000, "successThreshold": 1, "maxHalfOpenProbes": 1 },
+			"steps": [
+				{ "atMs": 0, "operation": "recordFailure", "expected": "open" },
+				{ "atMs": 500, "operation": "recordFailure", "expected": "open" },
+				{ "atMs": 1000, "operation": "state", "expected": "halfOpen" }
+			]
+		},
+		{
+			"name": "one probe at a time",
+			"config": { "failureThreshold": 1, "resetTimeoutMs": 1000, "successThreshold": 1, "maxHalfOpenProbes": 1 },
+			"steps": [
+				{ "atMs": 0, "operation": "recordFailure", "expected": "open" },
+				{ "atMs": 1000, "operation": "start", "call": "a", "expected": "admitted" },
+				{ "atMs": 1000, "operation": "start", "call": "b", "expected": "rejected" },
+				{ "atMs": 1000, "operation": "canExecute", "expected": false },
+				{ "atMs": 1000, "operation": "state", "expected": "halfOpen" },
+				{ "atMs": 1100, "operation": "succeed", "call": "a", "expected": "closed" },
+				{ "atMs": 1100, "operation": "start", "call": "c", "expected": "admitted" },
+				{ "atMs": 1100, "operation": "start", "call": "d", "expected": "admitted" }
+			]
+		},
+		{
+			"name": "two probes at a time",
+			"config": { "failureThreshold": 1, "resetTimeoutMs": 1000, "successThreshold": 2, "maxHalfOpenProbes": 2 },
+			"steps": [
+				{ "atMs": 0, "operation": "recordFailure", "expected": "open" },
+				{ "atMs": 1000, "operation": "start", "call": "a", "expected": "admitted" },
+				{ "atMs": 1000, "operation": "start", "call": "b", "expected": "admitted" },
+				{ "atMs": 1000, "operation": "start", "call": "c", "expected": "rejected" },
+				{ "atMs": 1100, "operation": "succeed", "call": "a", "expected": "halfOpen" },
+				{ "atMs": 1100, "operation": "succeed", "call": "b", "expected": "closed" }
+			]
+		},
+		{
+			"name": "unlimited probes",
+			"config": { "failureThreshold": 1, "resetTimeoutMs": 1000, "successThreshold": 1, "maxHalfOpenProbes": null },
+			"steps": [
+				{ "atMs": 0, "operation": "recordFailure", "expected": "open" },
+				{ "atMs": 1000, "operation": "start", "call": "a", "expected": "admitted" },
+				{ "atMs": 1000, "operation": "start", "call": "b", "expected": "admitted" },
+				{ "atMs": 1000, "operation": "start", "call": "c", "expected": "admitted" },
+				{ "atMs": 1000, "operation": "canExecute", "expected": true }
+			]
+		},
+		{
+			"name": "a finished probe frees its slot",
+			"config": { "failureThreshold": 1, "resetTimeoutMs": 1000, "successThreshold": 2, "maxHalfOpenProbes": 1 },
+			"steps": [
+				{ "atMs": 0, "operation": "recordFailure", "expected": "open" },
+				{ "atMs": 1000, "operation": "start", "call": "a", "expected": "admitted" },
+				{ "atMs": 1000, "operation": "start", "call": "b", "expected": "rejected" },
+				{ "atMs": 1100, "operation": "succeed", "call": "a", "expected": "halfOpen" },
+				{ "atMs": 1100, "operation": "start", "call": "c", "expected": "admitted" },
+				{ "atMs": 1200, "operation": "succeed", "call": "c", "expected": "closed" }
+			]
+		},
+		{
+			"name": "a failed probe reopens and restarts the timeout",
+			"config": { "failureThreshold": 1, "resetTimeoutMs": 1000, "successThreshold": 1, "maxHalfOpenProbes": 1 },
+			"steps": [
+				{ "atMs": 0, "operation": "recordFailure", "expected": "open" },
+				{ "atMs": 1000, "operation": "start", "call": "a", "expected": "admitted" },
+				{ "atMs": 1100, "operation": "fail", "call": "a", "expected": "open" },
+				{ "atMs": 2099, "operation": "start", "call": "b", "expected": "rejected" },
+				{ "atMs": 2100, "operation": "state", "expected": "halfOpen" },
+				{ "atMs": 2100, "operation": "start", "call": "c", "expected": "admitted" }
+			]
+		},
+		{
+			"name": "a cancelled probe frees its slot and records nothing",
+			"config": { "failureThreshold": 1, "resetTimeoutMs": 1000, "successThreshold": 1, "maxHalfOpenProbes": 1 },
+			"steps": [
+				{ "atMs": 0, "operation": "recordFailure", "expected": "open" },
+				{ "atMs": 1000, "operation": "start", "call": "a", "expected": "admitted" },
+				{ "atMs": 1100, "operation": "cancel", "call": "a", "expected": "halfOpen" },
+				{ "atMs": 1100, "operation": "start", "call": "b", "expected": "admitted" },
+				{ "atMs": 1200, "operation": "succeed", "call": "b", "expected": "closed" }
+			]
+		},
+		{
+			"name": "a cancelled call records nothing while closed",
+			"config": { "failureThreshold": 1, "resetTimeoutMs": 1000, "successThreshold": 1, "maxHalfOpenProbes": 1 },
+			"steps": [
+				{ "atMs": 0, "operation": "start", "call": "a", "expected": "admitted" },
+				{ "atMs": 0, "operation": "cancel", "call": "a", "expected": "closed" },
+				{ "atMs": 0, "operation": "canExecute", "expected": true }
+			]
+		},
+		{
+			"name": "stale outcomes from before the circuit opened are ignored",
+			"config": { "failureThreshold": 1, "resetTimeoutMs": 1000, "successThreshold": 1, "maxHalfOpenProbes": 1 },
+			"steps": [
+				{ "atMs": 0, "operation": "start", "call": "a", "expected": "admitted" },
+				{ "atMs": 0, "operation": "start", "call": "b", "expected": "admitted" },
+				{ "atMs": 0, "operation": "recordFailure", "expected": "open" },
+				{ "atMs": 500, "operation": "succeed", "call": "a", "expected": "open" },
+				{ "atMs": 1000, "operation": "start", "call": "probe", "expected": "admitted" },
+				{ "atMs": 1000, "operation": "fail", "call": "b", "expected": "halfOpen" },
+				{ "atMs": 1000, "operation": "start", "call": "c", "expected": "rejected" },
+				{ "atMs": 1100, "operation": "succeed", "call": "probe", "expected": "closed" }
+			]
+		},
+		{
+			"name": "a probe from before the circuit reopened is ignored and holds no slot",
+			"config": { "failureThreshold": 1, "resetTimeoutMs": 1000, "successThreshold": 1, "maxHalfOpenProbes": 2 },
+			"steps": [
+				{ "atMs": 0, "operation": "recordFailure", "expected": "open" },
+				{ "atMs": 1000, "operation": "start", "call": "a", "expected": "admitted" },
+				{ "atMs": 1000, "operation": "start", "call": "b", "expected": "admitted" },
+				{ "atMs": 1100, "operation": "fail", "call": "a", "expected": "open" },
+				{ "atMs": 2100, "operation": "start", "call": "c", "expected": "admitted" },
+				{ "atMs": 2100, "operation": "succeed", "call": "b", "expected": "halfOpen" },
+				{ "atMs": 2100, "operation": "start", "call": "d", "expected": "admitted" },
+				{ "atMs": 2100, "operation": "start", "call": "e", "expected": "rejected" },
+				{ "atMs": 2200, "operation": "succeed", "call": "c", "expected": "closed" }
+			]
+		},
+		{
+			"name": "outcomes from before a reset are ignored",
+			"config": { "failureThreshold": 1, "resetTimeoutMs": 1000, "successThreshold": 1, "maxHalfOpenProbes": 1 },
+			"steps": [
+				{ "atMs": 0, "operation": "start", "call": "a", "expected": "admitted" },
+				{ "atMs": 0, "operation": "reset", "expected": "closed" },
+				{ "atMs": 0, "operation": "fail", "call": "a", "expected": "closed" },
+				{ "atMs": 0, "operation": "recordFailure", "expected": "open" },
+				{ "atMs": 1000, "operation": "start", "call": "b", "expected": "admitted" },
+				{ "atMs": 1000, "operation": "reset", "expected": "closed" },
+				{ "atMs": 1000, "operation": "fail", "call": "b", "expected": "closed" }
+			]
+		},
+		{
+			"name": "a directly recorded success counts but frees no slot",
+			"config": { "failureThreshold": 1, "resetTimeoutMs": 1000, "successThreshold": 2, "maxHalfOpenProbes": 1 },
+			"steps": [
+				{ "atMs": 0, "operation": "recordFailure", "expected": "open" },
+				{ "atMs": 1000, "operation": "start", "call": "a", "expected": "admitted" },
+				{ "atMs": 1000, "operation": "recordSuccess", "expected": "halfOpen" },
+				{ "atMs": 1000, "operation": "start", "call": "b", "expected": "rejected" },
+				{ "atMs": 1100, "operation": "succeed", "call": "a", "expected": "closed" }
+			]
+		},
+		{
+			"name": "a directly recorded failure reopens and makes the running probe stale",
+			"config": { "failureThreshold": 1, "resetTimeoutMs": 1000, "successThreshold": 1, "maxHalfOpenProbes": 1 },
+			"steps": [
+				{ "atMs": 0, "operation": "recordFailure", "expected": "open" },
+				{ "atMs": 1000, "operation": "start", "call": "a", "expected": "admitted" },
+				{ "atMs": 1000, "operation": "recordFailure", "expected": "open" },
+				{ "atMs": 1100, "operation": "succeed", "call": "a", "expected": "open" },
+				{ "atMs": 2000, "operation": "start", "call": "b", "expected": "admitted" }
+			]
+		}
+	]
+}

@@ -74,7 +74,7 @@ impl CircuitBreaker {
 
 - Every public struct with public fields and every public enum is `#[non_exhaustive]`: outside the module, build the config structs from `Default` plus the `with_*` builders (each field has one; `CircuitBreakerConfig::with_max_half_open_probes` takes an `Option<u32>`) and match the enums with a wildcard arm.
 - `Backoff`, `RetryPolicy`, `CircuitBreakerConfig` implement `Default` and `Debug`, `Clone`, `Copy`, `PartialEq` (`Eq` on the config); `CircuitBreaker` implements `Default` (closed, default config; not on `wasm32`) and `Debug`. The error enums derive `Debug`, `Clone`, `PartialEq`, `Eq`.
-- Defaults: `Backoff` is exponential, 1 s initial delay, 30 s cap, multiplier 2, jitter 0.2. `RetryPolicy` is 3 retries. `CircuitBreakerConfig` is 5 failures, 30 s reset timeout, 1 success, no half-open probe limit.
+- Defaults: `Backoff` is exponential, 1 s initial delay, 30 s cap, multiplier 2, jitter 0.2. `RetryPolicy` is 3 retries. `CircuitBreakerConfig` is 5 failures, 30 s reset timeout, 1 success, 1 half-open probe at a time.
 - `RetryError` also has `attempts()`, `last_error()` and `into_last_error()`.
 
 ## Backoff
@@ -84,11 +84,11 @@ For a zero-based `attempt` that just failed, with `initial` and `max` taken in w
 1. `base = initial * multiplier^attempt` (exponential) or `initial * (attempt + 1)` (linear; `multiplier` is ignored). If `initial` is zero, `base` is zero.
 2. `capped = min(base, max)`. An overflowing or non-numeric `base` yields `max`: growth saturates at the cap.
 3. If `jitter > 0`, `random()` is called once, sanitised, and `capped * jitter * (r * 2 - 1)` is added, where `r` is the sanitised value. If `jitter <= 0` (or NaN), `random` is not called.
-4. The result is `floor(capped + jitter_term)`, never below zero, as whole milliseconds.
+4. The result is `floor(capped + jitter_term)`, never below zero and never above `max_delay`, as whole milliseconds.
 
 The injected `random()` value is sanitised before use: a non-finite value (NaN, infinities) is read as `0.5`, the neutral midpoint with no jitter offset; any finite value is clamped into `[0.0, 1.0]`. The same applies to `delays_with` and `Retry::with_random`.
 
-`delay` is pure and deterministic for a given `random`, which should be uniform in `[0, 1)`. Jitter is applied to the capped delay, so a jittered delay can exceed `max_delay` by up to `jitter` of it. `delay` does not validate; out-of-range settings only produce arithmetic results (a jitter above 1 can yield zero, never a negative duration).
+`delay` is pure and deterministic for a given `random`, which should be uniform in `[0, 1)`. Jitter is applied to the capped delay and the sum is clamped to `max_delay`, so at the cap upward jitter is cut off and delays spread only downwards. `delay` does not validate; out-of-range settings only produce arithmetic results (a jitter above 1 can yield zero, never a negative duration).
 
 `validate` returns `InvalidConfig` when: the strategy is `Exponential` and `multiplier` is not finite or is below `1.0`; `jitter` is not finite or outside `0.0..=1.0`; `initial_delay > max_delay`. For `Linear` the multiplier is ignored and not checked.
 

@@ -2,9 +2,9 @@
 
 ## Description
 
-`pawells_common::uri` is a transport-security policy for URIs. Before a client sends credentials to an endpoint, or a server fetches a configured URL, it answers: is this URI acceptable? It covers the HTTP(S) and WebSocket cases directly, offers a general scheme-allowlist policy with optional SSRF protection (blocking private, loopback, link-local, unspecified and reserved addresses, and hosts it cannot classify), and exposes the host classification behind that block. See [`SPEC.md`](./SPEC.md) for the contract.
+`pawells_common::uri` is a transport-security policy for URIs. Before a client sends credentials to an endpoint, or a server fetches a configured URL, it answers: is this URI acceptable? It covers the HTTP(S) and WebSocket cases directly, offers a general scheme-allowlist policy with optional SSRF protection (blocking private, loopback, link-local, shared, reserved and other non-public addresses, and hosts it cannot classify), and exposes the host classification behind that block. See [`SPEC.md`](./SPEC.md) for the contract.
 
-**Host names are never resolved.** Only the special-use names `localhost` and `*.localhost` (RFC 6761) are classified, as loopback. Every other DNS name is not classified, so a name that points at a private address, or is rebound to one after the check (DNS rebinding), passes the private-host block. Callers who need that guarantee must resolve the name themselves, check the resulting addresses and connect to the address they checked. IP literals are classified as parsed addresses, so `0x7f.1`, `2130706433` and `[::ffff:7f00:1]` are all recognised as loopback. IPv6 forms that embed an IPv4 address (IPv4-mapped, SIIT IPv4-translated, IPv4-compatible, NAT64, 6to4) are classified by that address; Teredo is not decoded. URIs longer than `MAX_URI_LENGTH` (8 KiB) are rejected unparsed. Shared, reserved and documentation ranges (for example `100.64.0.0/10`, `192.0.2.0/24`, `2001:db8::/32` and the IPv6 discard prefix `100::/64`) are `Reserved`; IPv4 `224.0.0.0/4` and IPv6 `ff00::/8` are `Multicast`. Input that does not parse as a host is `Unclassifiable` and is blocked.
+**Host names are never resolved.** Only the special-use names `localhost` and `*.localhost` (RFC 6761) are classified, as loopback. Every other DNS name is not classified, so a name that points at a private address, or is rebound to one after the check (DNS rebinding), passes the private-host block. Callers who need that guarantee must resolve the name themselves, check the resulting addresses and connect to the address they checked. IP literals are classified as parsed addresses, so `0x7f.1`, `2130706433` and `[::ffff:7f00:1]` are all recognised as loopback. IPv6 forms that embed an IPv4 address (IPv4-mapped, SIIT IPv4-translated, IPv4-compatible, well-known NAT64, 6to4) are classified by that address, except that an IPv4-compatible address is never public; Teredo is not decoded and is `Reserved`. URIs longer than `MAX_URI_LENGTH` (8 KiB) are rejected unparsed. `100.64.0.0/10` is `Shared` and `255.255.255.255` is `Broadcast`; reserved and documentation ranges (for example `192.0.2.0/24` and `2001:db8::/32`) and IPv6 addresses outside `2000::/3` with no other class are `Reserved`; IPv4 `224.0.0.0/4` and IPv6 `ff00::/8` are `Multicast`. Input that does not parse as a host, or a name that cannot be one (`a,b`, `a..b`), is `Unclassifiable` and is blocked.
 
 ## Usage
 
@@ -12,7 +12,7 @@ Add it as a Git dependency, pinned to a release tag:
 
 ```toml
 [dependencies]
-pawells-common = { git = "https://github.com/PhillipAWells/common", tag = "v4.0.0", features = ["uri"] }
+pawells-common = { git = "https://github.com/PhillipAWells/foundation", tag = "v4.0.0", features = ["uri"] }
 ```
 
 HTTP and WebSocket endpoints:
