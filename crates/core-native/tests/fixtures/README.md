@@ -1,6 +1,6 @@
 # Test fixtures
 
-Test-only certificates and keys for `tests/tls.rs`. They protect nothing: they are generated once with openssl and committed, and tests never generate keys. Never use any of them outside tests. Every certificate is valid for 100 years (`-days 36500`).
+Test-only certificates and keys for `tests/tls.rs`, `tests/http_client.rs` and the unit tests of `http_client`. They protect nothing: they are generated once with openssl and committed, and tests never generate keys. Never use any of them outside tests. Every certificate is valid for 100 years (`-days 36500`).
 
 | File | Content |
 |---|---|
