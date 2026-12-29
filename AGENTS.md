@@ -41,6 +41,7 @@ Foundational Rust crates and npm packages. The Rust crate `pawells-common` is in
 - Check: `sh scripts/check.sh` (project checks in `scripts/check.project.sh`)
 - Hook setup, once per clone, run by the user: `git config core.hooksPath .githooks`
 - All packages share one version: `[workspace.package] version` in `Cargo.toml` and `version` in each `packages/*/package.json`. Change them together.
+- `rust-toolchain.toml` declares the Rust components and extra targets that the checks need.
 - Node tasks run through Nx from the root: `yarn lint`, `yarn test`, `yarn build`, `yarn format:check`.
 - `testdata/vectors/*.json` is shared by both packages. After changing a file there, run the Rust and the TypeScript tests.
 
