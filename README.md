@@ -5,7 +5,7 @@ Foundational Rust crates and npm packages.
 [![Dev checks](https://github.com/PhillipAWells/core/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/PhillipAWells/core/actions/workflows/ci.yml?query=branch%3Adev)
 [![Release](https://github.com/PhillipAWells/core/actions/workflows/release.yml/badge.svg?event=push)](https://github.com/PhillipAWells/core/actions/workflows/release.yml)
 [![GitHub release](https://img.shields.io/github/v/release/PhillipAWells/core)](https://github.com/PhillipAWells/core/releases/latest)
-[![npm](https://img.shields.io/npm/v/%40pawells%2Ftypescript-common)](https://www.npmjs.com/package/@pawells/typescript-common)
+[![npm](https://img.shields.io/npm/v/%40pawells%2Fcore)](https://www.npmjs.com/package/@pawells/core)
 [![License](https://img.shields.io/github/license/PhillipAWells/core)](LICENSE)
 [![GitHub Sponsors](https://img.shields.io/github/sponsors/PhillipAWells)](https://github.com/sponsors/PhillipAWells)
 
@@ -13,19 +13,19 @@ Foundational Rust crates and npm packages.
 
 | Package | Path | Description |
 | --- | --- | --- |
-| `pawells-common` | [`crates/common`](crates/common/README.md) | Rust crate. Each module is behind a Cargo feature; none is on by default. |
-| `@pawells/typescript-common` | [`packages/typescript-common`](packages/typescript-common/README.md) | npm package. General-purpose TypeScript utilities (ESM, Node 22 or later). |
+| `pawells-core` | [`crates/core`](crates/core/README.md) | Rust crate. Each module is behind a Cargo feature; none is on by default. |
+| `@pawells/core` | [`packages/core`](packages/core/README.md) | npm package. General-purpose TypeScript utilities (ESM, Node 22 or later). |
 
-All packages in this repository share one version. Version 4.0.0 is not published or tagged yet; npm still serves the 3.x releases of `@pawells/typescript-common`.
+All packages in this repository share one version. There is no stable release yet; only dev builds are planned for now.
 
 ## Installation
 
 ### npm package
 
-This installs the latest published release:
+`@pawells/core` is not published yet. Once a dev build is published, install it from the `dev` dist-tag:
 
 ```sh
-npm install @pawells/typescript-common
+npm install @pawells/core@dev
 ```
 
 ### Rust crate
@@ -34,23 +34,25 @@ The crate is not published to crates.io. Add it as a Git dependency, pinned to a
 
 ```toml
 [dependencies]
-pawells-common = { git = "https://github.com/PhillipAWells/core", tag = "v4.0.0", features = ["secrets", "uri"] }
+pawells-core = { git = "https://github.com/PhillipAWells/core", tag = "v4.0.0-dev.2", features = ["secrets", "uri"] }
 ```
+
+`v4.0.0-dev.2` is the next dev build and is not tagged yet.
 
 ## Usage
 
 ```rust,ignore
-use pawells_common::secrets::redact_string;
-use pawells_common::uri::secure_ws_uri;
+use pawells_core::secrets::redact_string;
+use pawells_core::uri::secure_ws_uri;
 ```
 
-The [crate README](crates/common/README.md) lists the features and links the documentation of each module.
+The [crate README](crates/core/README.md) lists the features and links the documentation of each module.
 
 ```ts
-import { LRUCache } from '@pawells/typescript-common';
+import { LRUCache } from '@pawells/core';
 ```
 
-The [package README](packages/typescript-common/README.md) documents the API.
+The [package README](packages/core/README.md) documents the API.
 
 ## Development
 

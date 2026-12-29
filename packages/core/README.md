@@ -1,6 +1,6 @@
-# TypeScript Common Utility Library
+# TypeScript Core Utility Library
 
-[![npm version](https://img.shields.io/npm/v/@pawells/typescript-common.svg)](https://www.npmjs.com/package/@pawells/typescript-common)
+[![npm version](https://img.shields.io/npm/v/@pawells/core.svg)](https://www.npmjs.com/package/@pawells/core)
 [![Node](https://img.shields.io/badge/node-%3E%3D22-brightgreen)](https://nodejs.org)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE)
 [![Sponsor](https://img.shields.io/github/sponsors/PhillipAWells)](https://github.com/sponsors/PhillipAWells)
@@ -26,10 +26,12 @@ The package is ESM-only, supports Node.js 22 and later, also runs in browsers an
 
 ## Installation
 
+`@pawells/core` is not published yet. Once a dev build is published, install it from the `dev` dist-tag:
+
 ```bash
-npm install @pawells/typescript-common
+npm install @pawells/core@dev
 # or
-yarn add @pawells/typescript-common
+yarn add @pawells/core@dev
 ```
 
 ## Upgrading from 3.x
@@ -143,7 +145,7 @@ import {
   ElapsedTime,
   Stopwatch,
   LRUCache,
-} from '@pawells/typescript-common';
+} from '@pawells/core';
 
 // --- Array ---
 ArrayChunk([1, 2, 3, 4, 5], 2);
@@ -199,7 +201,7 @@ catch (error) {
 
 ## API Reference
 
-All symbols are re-exported from the single package entry point `@pawells/typescript-common`. There are no supported deep import paths.
+All symbols are re-exported from the single package entry point `@pawells/core`. There are no supported deep import paths.
 
 ---
 
@@ -451,7 +453,7 @@ Value-objects and classes for measuring and formatting durations.
 
 Failures are reported through callbacks, which must throw. A URI longer than 8192 bytes (UTF-8) is reported through `onInvalidUri` without being parsed. `blockPrivateHosts` refuses non-public IP addresses, in any spelling: loopback, private, carrier-grade NAT (`100.64.0.0/10`), link-local, unique-local, multicast, broadcast and reserved ranges (the former IPv6 site-local `fec0::/10` counts as private), and IPv6 forms that carry one of them (mapped, translated, NAT64, 6to4). The IETF protocol block `2001::/23` is reserved too, Teredo (`2001::/32`) included, apart from the assignments in it that are globally reachable. It also refuses `localhost` and `*.localhost` (with or without a trailing dot), and it fails closed: a host that cannot be classified (among them a comma list such as `a.example,10.0.0.1`, any character in a name other than a letter, digit, hyphen or underscore, an empty label as in `a..b`, a bare `xn--` label and a zone identifier with other characters than letters, digits, `.`, `_`, `~` and `-`) and a URI without a host (`mailto:`, `urn:`, `file:///`) are refused through `onPrivateHost`, with the kind `unclassifiable` and an empty `hostname`. Other names are never resolved, so a name that resolves to a private address is not refused: this is not a complete protection against server-side request forgery.
 
-Known difference from the Rust crate `pawells-common`: some names that break IDNA rules (invalid punycode such as the label `xn--a`, some names mixing in right-to-left labels, and characters newer than the runtime's Unicode data) are refused there, but here the result depends on the `URL` of the runtime and they may be treated as public names. None of them is an address.
+Known difference from the Rust crate `pawells-core`: some names that break IDNA rules (invalid punycode such as the label `xn--a`, some names mixing in right-to-left labels, and characters newer than the runtime's Unicode data) are refused there, but here the result depends on the `URL` of the runtime and they may be treated as public names. None of them is an address.
 
 ---
 

@@ -45,7 +45,7 @@ export interface IClassifyNativeErrorMapping<TCode> {
  *
  * @example
  * ```typescript
- * import { CreateCodedErrorClass, ClassifyNativeError, GetErrorMessage } from '@pawells/typescript-common';
+ * import { CreateCodedErrorClass, ClassifyNativeError, GetErrorMessage } from '@pawells/core';
  *
  * // Create an error class
  * const FileError = CreateCodedErrorClass({

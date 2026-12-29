@@ -35,7 +35,7 @@
 
 ## Project
 
-Foundational Rust crates and npm packages. The Rust crate `pawells-common` is in `crates/common`; the npm package `@pawells/typescript-common` is in `packages/typescript-common`.
+Foundational Rust crates and npm packages. The Rust crate `pawells-core` is in `crates/core`; the npm package `@pawells/core` is in `packages/core`.
 
 - This repository is public. Never add private information, private repository names, email addresses or machine-specific paths.
 - Check: `sh scripts/check.sh` (project checks in `scripts/check.project.sh`)
@@ -67,7 +67,7 @@ Foundational Rust crates and npm packages. The Rust crate `pawells-common` is in
 
 ## Read on demand
 
-- `packages/typescript-common/README.md`: before changing its public API.
-- `README.md`, `crates/common/README.md`: before changing installation or usage.
-- `crates/common/SPEC.md`: before changing features, `version`, `sync` or `scratch`.
-- `crates/common/docs/<module>/RULES.md` and `SPEC.md`: before changing that module.
+- `packages/core/README.md`: before changing its public API.
+- `README.md`, `crates/core/README.md`: before changing installation or usage.
+- `crates/core/SPEC.md`: before changing features, `version`, `sync` or `scratch`.
+- `crates/core/docs/<module>/RULES.md` and `SPEC.md`: before changing that module.

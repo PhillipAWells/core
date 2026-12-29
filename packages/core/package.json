@@ -1,15 +1,15 @@
 {
-  "name": "@pawells/typescript-common",
-  "displayName": "TypeScript Common Library",
-  "description": "General-purpose TypeScript utility library with array, object, string, enum, error, function, and time helpers plus LRU cache, retry, and Zod schema utilities",
+  "name": "@pawells/core",
+  "displayName": "TypeScript Core Library",
+  "description": "Core TypeScript utility library with array, object, string, enum, error, function, and time helpers plus LRU cache, retry, and Zod schema utilities",
   "version": "4.0.0",
   "license": "MIT",
   "author": "Aaron Wells",
-  "homepage": "https://github.com/PhillipAWells/core/tree/main/packages/typescript-common#readme",
+  "homepage": "https://github.com/PhillipAWells/core/tree/main/packages/core#readme",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/PhillipAWells/core.git",
-    "directory": "packages/typescript-common"
+    "directory": "packages/core"
   },
   "bugs": {
     "url": "https://github.com/PhillipAWells/core/issues"
@@ -39,6 +39,7 @@
     "CHANGELOG.md"
   ],
   "keywords": [
+    "core",
     "typescript",
     "utilities",
     "array",
