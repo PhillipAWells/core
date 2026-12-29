@@ -346,5 +346,113 @@ fn every_entry_point_agrees_on_mutated_input() {
             (Err(_), Ok(_)) => panic!("paths accepted what validate rejects: {bytes:?}"),
             (Err(want), Err(got)) => assert!(want == got || bracket_rule(*got), "{bytes:?}"),
         }
+        #[cfg(feature = "bson-serde")]
+        typed::agrees(&bytes, &limits, &decoded);
+    }
+}
+
+#[cfg(feature = "bson-serde")]
+mod typed {
+    use pawells_core::bson::{BsonDocument, BsonError, BsonValue, Limits, from_slice};
+
+    /// `from_slice` into a tree gives exactly the verdict of `decode`.
+    pub fn agrees(bytes: &[u8], limits: &Limits, decoded: &Result<BsonDocument, BsonError>) {
+        let value = from_slice::<BsonValue>(bytes, limits);
+        match decoded {
+            Ok(document) => assert_eq!(value, Ok(BsonValue::Document(document.clone()))),
+            Err(error) => assert_eq!(value, Err(*error)),
+        }
+    }
+}
+
+#[cfg(feature = "bson-serde")]
+mod typed_limits {
+    use pawells_core::bson::{
+        BsonError, BsonValue, Limits, MAX_DEPTH_CEILING, from_document, from_slice, from_value,
+        to_value, to_vec, validate,
+    };
+    use serde::de::IgnoredAny;
+    use serde::{Deserialize, Deserializer};
+
+    use super::{beyond_ceiling, nested_bytes, nested_document, unbounded_depth};
+
+    #[test]
+    fn typed_entry_points_stop_at_the_ceiling_whatever_max_depth_says() {
+        let limits = unbounded_depth();
+        let at = nested_document(MAX_DEPTH_CEILING);
+        let deep = nested_document(MAX_DEPTH_CEILING + 1);
+        let tree_error = BsonError::DepthExceeded { offset: None };
+
+        // Write side.
+        assert!(to_value(&at, &limits).is_ok());
+        assert_eq!(to_value(&deep, &limits), Err(tree_error));
+        assert_eq!(to_vec(&deep, &limits), Err(tree_error));
+
+        // Tree read side.
+        let deep_value = BsonValue::Document(deep.clone());
+        assert!(from_document::<BsonValue>(&at, &limits).is_ok());
+        assert_eq!(
+            from_value::<BsonValue>(&deep_value, &limits),
+            Err(tree_error)
+        );
+        assert_eq!(from_document::<BsonValue>(&deep, &limits), Err(tree_error));
+        assert_eq!(
+            from_document::<IgnoredAny>(&deep, &limits).map(|_| ()),
+            Err(tree_error)
+        );
+
+        // Borrowing read side, with the byte offset `validate` reports.
+        assert!(from_slice::<BsonValue>(&nested_bytes(MAX_DEPTH_CEILING), &limits).is_ok());
+        for levels in [MAX_DEPTH_CEILING + 1, 10_000] {
+            let bytes = nested_bytes(levels);
+            assert_eq!(
+                from_slice::<BsonValue>(&bytes, &limits),
+                Err(beyond_ceiling())
+            );
+            assert_eq!(
+                from_slice::<IgnoredAny>(&bytes, &limits).map(|_| ()),
+                Err(beyond_ceiling())
+            );
+        }
+    }
+
+    /// A target whose `Deserialize` never calls the deserializer.
+    #[derive(Debug)]
+    struct Untouched;
+
+    impl<'de> Deserialize<'de> for Untouched {
+        fn deserialize<D: Deserializer<'de>>(_: D) -> Result<Self, D::Error> {
+            Ok(Untouched)
+        }
+    }
+
+    #[test]
+    fn a_target_that_reads_nothing_still_validates_the_whole_input() {
+        let limits = Limits::default();
+        // Valid input that was never read: every entry is left over.
+        let bytes = nested_bytes(3);
+        assert_eq!(
+            from_slice::<Untouched>(&bytes, &limits).map(|_| ()),
+            Err(BsonError::InvalidLength)
+        );
+        // The root is never closed by the target, even when it is empty.
+        assert_eq!(
+            from_slice::<Untouched>(&[5, 0, 0, 0, 0], &limits).map(|_| ()),
+            Err(BsonError::InvalidLength)
+        );
+        // Invalid input reports the byte error, even though nothing was read.
+        let deep = nested_bytes(40);
+        assert_eq!(
+            from_slice::<Untouched>(&deep, &limits).map(|_| ()),
+            Err(validate(&deep, &limits).unwrap_err())
+        );
+        let mut broken = nested_bytes(3);
+        if let Some(last) = broken.last_mut() {
+            *last = 1;
+        }
+        assert_eq!(
+            from_slice::<Untouched>(&broken, &limits).map(|_| ()),
+            Err(validate(&broken, &limits).unwrap_err())
+        );
     }
 }

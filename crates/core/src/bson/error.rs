@@ -8,8 +8,9 @@ use thiserror::Error;
 ///
 /// Every variant carries a fixed reason. The variants of the byte rules carry
 /// an `offset`: `Some` byte position in the input (or, for the encoder, in the
-/// output written so far), or `None` where no byte position exists (`BsonDocument` key
-/// checks and errors of the `serde` conversions). `Display` names the byte only when there is one. No
+/// output written so far), or `None` where no byte position exists (the typed
+/// layer's tree and write paths, `BsonDocument` key checks and serde's
+/// `invalid_value`). `Display` names the byte only when there is one. No
 /// variant carries a key, a value or any input byte, and neither `Display` nor
 /// `Debug` output contains one.
 ///
@@ -198,7 +199,9 @@ impl fmt::Display for At<'_> {
 /// Every variant name of [`BsonError`], in declaration order.
 ///
 /// Built on an exhaustive match that names each variant and its successor, so
-/// a new variant does not compile until it is added to the chain.
+/// a new variant does not compile until it is added to the chain. The
+/// variant-coverage test of the typed layer checks every name against the
+/// errors it produces.
 #[cfg(test)]
 pub(crate) fn variant_names() -> Vec<&'static str> {
     use BsonError as E;

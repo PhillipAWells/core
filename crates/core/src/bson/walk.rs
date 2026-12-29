@@ -187,6 +187,8 @@ impl<'a> Visitor<'a> for Noop {
 }
 
 /// Whether `key` is an array index in canonical decimal form equal to `index`.
+///
+/// Shared by the walker and the borrowing cursor of the typed layer.
 pub(crate) fn is_index(key: &str, index: usize) -> bool {
     let bytes = key.as_bytes();
     if bytes.is_empty() || !bytes.iter().all(u8::is_ascii_digit) {

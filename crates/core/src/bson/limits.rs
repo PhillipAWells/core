@@ -2,8 +2,9 @@
 
 /// The hard ceiling on nesting depth, whatever [`Limits::max_depth`] says.
 ///
-/// Every recursive walker of the module (the encoder, the decoder,
-/// `validate` and the path operations) bounds its recursion by `min(max_depth,
+/// Every recursive walker of the module (the encoder, the decoder and
+/// `validate`, the path operations, the typed serializer and both typed
+/// deserializers) bounds its recursion by `min(max_depth,
 /// MAX_DEPTH_CEILING)`, so a `Limits` with a huge `max_depth` still returns
 /// [`DepthExceeded`](crate::bson::BsonError::DepthExceeded) for deeper input
 /// instead of overflowing the stack. 128 levels stay within the default
