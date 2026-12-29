@@ -1,4 +1,4 @@
-# foundation
+# core
 
 <!-- >>> baseline -->
 ## Shared rules
@@ -35,7 +35,7 @@
 
 ## Project
 
-Foundational Rust crates and npm packages. The Rust crate `pawells-common` is in `crates/common`; the npm package `@pawells/typescript-common` is in `packages/typescript-common`.
+Foundational Rust crates and npm packages. The Rust crates `pawells-core` (`crates/core`) and `pawells-core-native` (`crates/core-native`) share the version; the npm package `@pawells/core` is in `packages/core`.
 
 - This repository is public. Never add private information, private repository names, email addresses or machine-specific paths.
 - Check: `sh scripts/check.sh` (project checks in `scripts/check.project.sh`)
@@ -47,18 +47,23 @@ Foundational Rust crates and npm packages. The Rust crate `pawells-common` is in
 
 ## Crate rules
 
-- Depend on no other crate in this repository.
+- `pawells-core` depends on no other crate in this repository. `pawells-core-native` depends on it by path; never the reverse, dev-dependencies included.
+- `pawells-core` holds only code that runs on `wasm32-unknown-unknown`, codecs included, with no target-specific code. Anything that needs the operating system goes in `pawells-core-native`.
+- `crates/core/clippy.toml` denies platform calls, and `scripts/check.project.sh` builds and lints core for wasm32. Allow them only in test code.
 - Each module sits behind a Cargo feature of its name; there are no default features and every feature builds alone.
-- Modules do not depend on one another. The only cross-feature code is the hex helpers in `digest` (`digest`, `encoding`), `CircuitBreaker::with_clock` (`resilience`, `clock`) and `testing::ManualTimer` (`testing`, `resilience`, `clock`). `resilience` also compiles `sync` privately.
-- A new module needs a feature in `Cargo.toml`, a gated `pub mod` line in `src/lib.rs`, a row in the crate `README.md` and `SPEC.md` tables, a `docs/<name>/` set and its feature sets in `scripts/check.project.sh`.
-- `version`, `sync` and `scratch` are single files specified in the crate `SPEC.md`, with no `docs/` set.
+- Modules of `pawells-core` do not depend on one another, except that `resilience` enables `clock` (the circuit breaker reads a `Clock`) and `bson-serde` extends `bson`. The only cross-feature code is the hex helpers in `digest` (`digest`, `encoding`) and `testing::ManualTimer` (`testing`, `resilience`, `clock`). `resilience` also compiles `sync` privately.
+- In `pawells-core-native`, `entropy` enables `pawells-core/ids` and `http-client` enables `pawells-core/http`; `https` needs `tls` too.
+- A new `pawells-core` module needs a feature in `Cargo.toml`, a gated `pub mod` line in `src/lib.rs`, a row in the crate `README.md` and `SPEC.md` tables, a `docs/<name>/` set and its feature sets in `scripts/check.project.sh`.
+- `version` and `sync` are single files specified in the core `SPEC.md`, with no `docs/` set. `pawells-core-native` is specified in its `SPEC.md` and `docs/<name>.md`.
 - A module root re-exports the items of its private submodules; that is the only public path of each item.
-- Name integration tests `tests/<feature>.rs` or `tests/<feature>_*.rs` and start them with `#![cfg(feature = "<feature>")]`.
+- Name integration tests after their module (`tests/<module>.rs` or `tests/<module>_*.rs`) and gate the whole file on the features it needs.
 - Put `#[must_use]` on constructors, getters and pure functions that return a value.
 - Do not index with `[]`, unwrap or expect in library code.
 - Hand-write errors in `encoding`, `ids`, `testing` and `version` (no `thiserror`).
 - README `rust` blocks run as doctests; hide helper lines with `# `. In `sync.rs` doctests, keep the hidden `cfg(feature = "sync")` block.
 - Do not add print macros or logging.
+- A stored BSON vector in `crates/core/tests/data/` is part of the format; change one only with a deliberate format change.
+- `crates/core-native/tests/fixtures/` holds throwaway test certificates and keys. Regenerate them with the commands in its `README.md`, keep subjects generic test names and LF endings, and never add a real certificate or key.
 
 ## Package rules
 
@@ -67,7 +72,8 @@ Foundational Rust crates and npm packages. The Rust crate `pawells-common` is in
 
 ## Read on demand
 
-- `packages/typescript-common/README.md`: before changing its public API.
-- `README.md`, `crates/common/README.md`: before changing installation or usage.
-- `crates/common/SPEC.md`: before changing features, `version`, `sync` or `scratch`.
-- `crates/common/docs/<module>/RULES.md` and `SPEC.md`: before changing that module.
+- `packages/core/README.md`: before changing its public API.
+- `README.md`, `crates/core/README.md`, `crates/core-native/README.md`: before changing installation or usage.
+- `crates/core/SPEC.md`: before changing features, `version` or `sync`.
+- `crates/core-native/SPEC.md` and `docs/<module>.md`: before changing that crate.
+- `crates/core/docs/<module>/RULES.md` and `SPEC.md`: before changing that module.

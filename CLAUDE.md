@@ -2,4 +2,4 @@
 @AGENTS.md
 <!-- <<< baseline -->
 
-Memory workspace: foundation
+Memory workspace: core
