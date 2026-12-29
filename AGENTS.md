@@ -1,4 +1,4 @@
-# foundation
+# core
 
 <!-- >>> baseline -->
 ## Shared rules

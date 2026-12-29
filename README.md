@@ -1,12 +1,12 @@
-# foundation
+# core
 
 Foundational Rust crates and npm packages.
 
-[![Dev checks](https://github.com/PhillipAWells/foundation/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/PhillipAWells/foundation/actions/workflows/ci.yml?query=branch%3Adev)
-[![Release](https://github.com/PhillipAWells/foundation/actions/workflows/release.yml/badge.svg?event=push)](https://github.com/PhillipAWells/foundation/actions/workflows/release.yml)
-[![GitHub release](https://img.shields.io/github/v/release/PhillipAWells/foundation)](https://github.com/PhillipAWells/foundation/releases/latest)
+[![Dev checks](https://github.com/PhillipAWells/core/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/PhillipAWells/core/actions/workflows/ci.yml?query=branch%3Adev)
+[![Release](https://github.com/PhillipAWells/core/actions/workflows/release.yml/badge.svg?event=push)](https://github.com/PhillipAWells/core/actions/workflows/release.yml)
+[![GitHub release](https://img.shields.io/github/v/release/PhillipAWells/core)](https://github.com/PhillipAWells/core/releases/latest)
 [![npm](https://img.shields.io/npm/v/%40pawells%2Ftypescript-common)](https://www.npmjs.com/package/@pawells/typescript-common)
-[![License](https://img.shields.io/github/license/PhillipAWells/foundation)](LICENSE)
+[![License](https://img.shields.io/github/license/PhillipAWells/core)](LICENSE)
 [![GitHub Sponsors](https://img.shields.io/github/sponsors/PhillipAWells)](https://github.com/sponsors/PhillipAWells)
 
 ## Packages
@@ -34,7 +34,7 @@ The crate is not published to crates.io. Add it as a Git dependency, pinned to a
 
 ```toml
 [dependencies]
-pawells-common = { git = "https://github.com/PhillipAWells/foundation", tag = "v4.0.0", features = ["secrets", "uri"] }
+pawells-common = { git = "https://github.com/PhillipAWells/core", tag = "v4.0.0", features = ["secrets", "uri"] }
 ```
 
 ## Usage

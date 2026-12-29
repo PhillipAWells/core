@@ -5,14 +5,14 @@
   "version": "4.0.0",
   "license": "MIT",
   "author": "Aaron Wells",
-  "homepage": "https://github.com/PhillipAWells/foundation/tree/main/packages/typescript-common#readme",
+  "homepage": "https://github.com/PhillipAWells/core/tree/main/packages/typescript-common#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/PhillipAWells/foundation.git",
+    "url": "git+https://github.com/PhillipAWells/core.git",
     "directory": "packages/typescript-common"
   },
   "bugs": {
-    "url": "https://github.com/PhillipAWells/foundation/issues"
+    "url": "https://github.com/PhillipAWells/core/issues"
   },
   "funding": "https://github.com/sponsors/PhillipAWells",
   "publishConfig": {

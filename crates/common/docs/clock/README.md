@@ -10,7 +10,7 @@
 
 ```toml
 [dependencies]
-pawells-common = { git = "https://github.com/PhillipAWells/foundation", tag = "v4.0.0", features = ["clock"] }
+pawells-common = { git = "https://github.com/PhillipAWells/core", tag = "v4.0.0", features = ["clock"] }
 ```
 
 ```rust

@@ -12,7 +12,7 @@ Add it as a Git dependency, pinned to a release tag:
 
 ```toml
 [dependencies]
-pawells-common = { git = "https://github.com/PhillipAWells/foundation", tag = "v4.0.0", features = ["secrets"] }
+pawells-common = { git = "https://github.com/PhillipAWells/core", tag = "v4.0.0", features = ["secrets"] }
 ```
 
 ```rust

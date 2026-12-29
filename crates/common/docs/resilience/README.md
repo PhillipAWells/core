@@ -12,7 +12,7 @@ Add it as a Git dependency, pinned to a release tag:
 
 ```toml
 [dependencies]
-pawells-common = { git = "https://github.com/PhillipAWells/foundation", tag = "v4.0.0", features = ["resilience"] }
+pawells-common = { git = "https://github.com/PhillipAWells/core", tag = "v4.0.0", features = ["resilience"] }
 ```
 
 Backoff delays are pure given an injected random source:

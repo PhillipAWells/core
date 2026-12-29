@@ -9,7 +9,7 @@ edition = "2024"
 license = "MIT"
 rust-version = "1.99"
 publish = false
-repository = "https://github.com/PhillipAWells/foundation"
+repository = "https://github.com/PhillipAWells/core"
 
 [workspace.dependencies]
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
