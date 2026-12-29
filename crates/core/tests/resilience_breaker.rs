@@ -1,4 +1,6 @@
 #![cfg(feature = "resilience")]
+// Test code may use threads, time and files; see clippy.toml.
+#![allow(clippy::disallowed_methods, clippy::disallowed_types)]
 
 use std::cell::Cell;
 use std::panic::{AssertUnwindSafe, catch_unwind};

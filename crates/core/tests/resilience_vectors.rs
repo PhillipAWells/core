@@ -4,6 +4,9 @@
 //! `testdata/vectors/` at the repository root. The files are read at run time, so only running
 //! this test needs them. The breaker cases drive a `ManualClock`.
 
+// Test code may use threads, time and files; see clippy.toml.
+#![allow(clippy::disallowed_methods, clippy::disallowed_types)]
+
 use std::time::Duration;
 
 use pawells_core::resilience::{Backoff, BackoffStrategy};

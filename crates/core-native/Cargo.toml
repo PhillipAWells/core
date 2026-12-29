@@ -1,0 +1,21 @@
+[package]
+name = "pawells-core-native"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+description = "Operating-system adapters for pawells-core, each behind a Cargo feature."
+
+[features]
+# Every module is opt-in: nothing is compiled unless a feature asks for it.
+clock = ["pawells-core/clock"]
+scratch = []
+testing = []
+
+[dependencies]
+pawells-core.workspace = true
+
+[lints]
+workspace = true

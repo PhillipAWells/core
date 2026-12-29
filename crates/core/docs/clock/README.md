@@ -30,14 +30,7 @@ clock.set_unix_nanos(0);
 assert_eq!(clock.monotonic_nanos() - started, 3_000_000_000);
 ```
 
-On native targets `SystemClock` reads the operating system:
-
-```rust
-# #[cfg(not(target_arch = "wasm32"))] {
-use pawells_core::clock::{Clock, SystemClock};
-assert!(SystemClock.now_millis() > 0);
-# }
-```
+The operating-system clock is `SystemClock` in [`pawells-core-native`](../../../core-native/README.md).
 
 ## API
 
@@ -46,7 +39,6 @@ assert!(SystemClock.now_millis() > 0);
 | `Clock` | `now_unix_nanos() -> i64`, `monotonic_nanos() -> u64`, default `now_millis() -> i64`. Object safe; also implemented for `&C`, `Box<C>` and `Arc<C>`. |
 | `SharedClock` | Marker trait `Clock + Send + Sync` with a blanket impl; exists on every target. |
 | `ManualClock` | Deterministic, atomic, `Send + Sync`: `new(unix_nanos)`, `advance(Duration)`, `set_unix_nanos(i64)`. |
-| `SystemClock` | The OS clock; not compiled on wasm32. |
 
 ## Development
 

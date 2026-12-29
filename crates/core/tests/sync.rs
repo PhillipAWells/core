@@ -1,4 +1,6 @@
 #![cfg(feature = "sync")]
+// Test code may use threads, time and files; see clippy.toml.
+#![allow(clippy::disallowed_methods, clippy::disallowed_types)]
 
 use pawells_core::sync::{lock, read, write};
 use std::sync::{Arc, Mutex, RwLock};

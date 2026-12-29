@@ -4,6 +4,9 @@
 //! (`REDOS_BUDGET`, `TIME_BUDGET_SCALE_ENV`, `scaled_budget`), which integration tests cannot
 //! reach; keep the two in step.
 
+// Test code may use threads, time and files; see clippy.toml.
+#![allow(clippy::disallowed_methods, clippy::disallowed_types)]
+
 use std::time::{Duration, Instant};
 
 /// Base wall-clock budget for a large or adversarial scan. The engine is linear-time, so this

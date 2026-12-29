@@ -7,6 +7,9 @@
 //! several runs, so a slow or loaded machine scales both sides alike. No absolute budget is
 //! asserted (the catastrophic-regression budgets live with the patterns).
 
+// Test code may use threads, time and files; see clippy.toml.
+#![allow(clippy::disallowed_methods, clippy::disallowed_types)]
+
 use std::hint::black_box;
 use std::time::{Duration, Instant};
 

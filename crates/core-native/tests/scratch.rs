@@ -1,8 +1,8 @@
-#![cfg(all(feature = "scratch", not(target_arch = "wasm32")))]
+#![cfg(feature = "scratch")]
 
 //! `ScratchDir` creation, uniqueness, removal on drop and `keep`.
 
-use pawells_core::scratch::ScratchDir;
+use pawells_core_native::scratch::ScratchDir;
 
 fn base() -> ScratchDir {
     // The test base is itself a scratch directory in the default location.

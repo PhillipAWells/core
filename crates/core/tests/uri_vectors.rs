@@ -3,6 +3,9 @@
 //! The URI cases shared with the TypeScript package, in `testdata/vectors/` at the repository
 //! root. The files are read at run time, so only running this test needs them.
 
+// Test code may use threads, time and files; see clippy.toml.
+#![allow(clippy::disallowed_methods, clippy::disallowed_types)]
+
 use pawells_core::uri::{
     HttpOptions, UriError, UriPolicy, classify_private_host, secure_http_uri, secure_uri,
     secure_ws_uri,

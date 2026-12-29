@@ -12,6 +12,7 @@ publish = false
 repository = "https://github.com/PhillipAWells/core"
 
 [workspace.dependencies]
+pawells-core = { path = "crates/core" }
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 regex = "1"
 # no_std plus alloc, so wasm32-safe.

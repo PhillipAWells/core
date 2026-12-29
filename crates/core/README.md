@@ -2,21 +2,20 @@
 
 ## Description
 
-`pawells-core` holds small, dependency-light building blocks. Each one is a module behind a Cargo feature of the same name. No feature is on by default, so a consumer compiles only what it asks for, and the modules do not depend on one another, except that `resilience` enables `clock`.
+`pawells-core` holds small, dependency-light building blocks. Each one is a module behind a Cargo feature of the same name. No feature is on by default, so a consumer compiles only what it asks for. The crate runs on every target, `wasm32-unknown-unknown` included; code that needs the operating system is in [`pawells-core-native`](../core-native/README.md). And the modules do not depend on one another, except that `resilience` enables `clock`.
 
 | Feature | Module | Purpose | Docs |
 |---|---|---|---|
 | `resilience` | `pawells_core::resilience` | Retry backoff, a runtime-free retry runner, a circuit breaker that reads an injected `Clock` and the runtime-free `Timer` sleep port. | [README](docs/resilience/README.md), [SPEC](docs/resilience/SPEC.md) |
 | `secrets` | `pawells_core::secrets` | Secret and sensitive-content detection, store gating and redaction. | [README](docs/secrets/README.md), [SPEC](docs/secrets/SPEC.md) |
 | `uri` | `pawells_core::uri` | Transport-security URI policy: HTTPS/WSS enforcement, plaintext rules and private-host blocking. | [README](docs/uri/README.md), [SPEC](docs/uri/SPEC.md) |
-| `clock` | `pawells_core::clock` | Injected time: `Clock`, its `Send + Sync` form `SharedClock`, the native `SystemClock`, the deterministic `ManualClock` and `format_iso8601_millis` (Unix milliseconds to an ISO-8601 UTC string). | [README](docs/clock/README.md), [SPEC](docs/clock/SPEC.md) |
+| `clock` | `pawells_core::clock` | Injected time: `Clock`, its `Send + Sync` form `SharedClock`, the deterministic `ManualClock` and `format_iso8601_millis` (Unix milliseconds to an ISO-8601 UTC string). | [README](docs/clock/README.md), [SPEC](docs/clock/SPEC.md) |
 | `digest` | `pawells_core::digest` | In-house SHA-256, HMAC-SHA-256 and a constant-time comparison. | [README](docs/digest/README.md), [SPEC](docs/digest/SPEC.md) |
 | `encoding` | `pawells_core::encoding` | Strict hex, base64 and base64url encoding and decoding. | [README](docs/encoding/README.md), [SPEC](docs/encoding/SPEC.md) |
 | `ids` | `pawells_core::ids` | `Id128`, `Uuid`, sortable `TimeOrderedId`, the `Entropy` port (with `SharedEntropy`) and the token grammar. | [README](docs/ids/README.md), [SPEC](docs/ids/SPEC.md) |
 | `version` | `pawells_core::version` | Semantic version and requirement parsing, matching and precedence as free functions over strings. | [SPEC](SPEC.md) |
 | `sync` | `pawells_core::sync` | Poison-tolerant `lock`, `read` and `write` over `Mutex` and `RwLock`. | [SPEC](SPEC.md) |
-| `scratch` | `pawells_core::scratch` | `ScratchDir`: a uniquely named directory removed recursively on drop, with `keep` (native only). | [SPEC](SPEC.md) |
-| `testing` | `pawells_core::testing` | `block_on`, `poll_once`, seeded generator, golden files, sentinel assertions, `TempDir` (not wasm32) and `ContractReport`; with `clock` and `resilience` also `ManualTimer`. | [README](docs/testing/README.md), [SPEC](docs/testing/SPEC.md) |
+| `testing` | `pawells_core::testing` | `block_on`, `poll_once`, seeded generator, sentinel assertions and `ContractReport`; with `clock` and `resilience` also `ManualTimer`. | [README](docs/testing/README.md), [SPEC](docs/testing/SPEC.md) |
 
 ## Usage
 
@@ -53,6 +52,20 @@ assert_eq!((parts.major, parts.pre.as_str()), (2, "beta"));
 ```
 
 Each module's README holds its usage examples; `version` is documented in `SPEC.md` and its rustdoc.
+
+## Upgrading from pawells-common
+
+`pawells-core` is the new name of `pawells-common`. Change the dependency name and every `pawells_common::` path. Then:
+
+| Previously | Now |
+|---|---|
+| `clock::SystemClock` | `pawells_core_native::clock::SystemClock` (feature `clock`) |
+| `scratch::ScratchDir` (feature `scratch`) | `pawells_core_native::scratch::ScratchDir` (feature `scratch`) |
+| `testing::golden`, `testing::TempDir`, `testing::TempDirOptions` | `pawells_core_native::testing` (feature `testing`) |
+| `CircuitBreaker::new(config)`, `with_clock`, `with_external_time`, `Default` | `CircuitBreaker::new(config, clock)`; pass `Arc::new(SystemClock)` for real time |
+| `CircuitBreaker::*_at(Instant)` | The plain forms with an injected `Clock`, or the `*_at_nanos` forms |
+
+Depend on both crates with the same Git tag, or Cargo builds two copies of `pawells-core` whose traits do not match.
 
 ## Development
 

@@ -14,6 +14,7 @@ Foundational Rust crates and npm packages.
 | Package | Path | Description |
 | --- | --- | --- |
 | `pawells-core` | [`crates/core`](crates/core/README.md) | Rust crate. Each module is behind a Cargo feature; none is on by default. |
+| `pawells-core-native` | [`crates/core-native`](crates/core-native/README.md) | Rust crate. Operating-system adapters for `pawells-core`, each behind a Cargo feature. |
 | `@pawells/core` | [`packages/core`](packages/core/README.md) | npm package. General-purpose TypeScript utilities (ESM, Node 22 or later). |
 
 All packages in this repository share one version. There is no stable release yet; only dev builds are planned for now.
@@ -28,13 +29,14 @@ All packages in this repository share one version. There is no stable release ye
 npm install @pawells/core@dev
 ```
 
-### Rust crate
+### Rust crates
 
-The crate is not published to crates.io. Add it as a Git dependency, pinned to a release tag, and name the features you need:
+The crates are not published to crates.io. Add them as a Git dependency, pinned to the same release tag, and name the features you need:
 
 ```toml
 [dependencies]
 pawells-core = { git = "https://github.com/PhillipAWells/core", tag = "v4.0.0-dev.2", features = ["secrets", "uri"] }
+pawells-core-native = { git = "https://github.com/PhillipAWells/core", tag = "v4.0.0-dev.2", features = ["clock"] }
 ```
 
 `v4.0.0-dev.2` is the next dev build and is not tagged yet.
@@ -46,7 +48,7 @@ use pawells_core::secrets::redact_string;
 use pawells_core::uri::secure_ws_uri;
 ```
 
-The [crate README](crates/core/README.md) lists the features and links the documentation of each module.
+The [core](crates/core/README.md) and [core-native](crates/core-native/README.md) READMEs list the features. `pawells-core` runs on `wasm32-unknown-unknown`; code that needs the operating system is in `pawells-core-native`.
 
 ```ts
 import { LRUCache } from '@pawells/core';
@@ -75,7 +77,7 @@ Pushing a version tag runs the [release workflow](.github/workflows/release.yml)
 - `vX.Y.Z` on `main`: a release.
 - `vX.Y.Z-dev.N` on `dev`: a dev release, published under the npm `dev` dist-tag (`previous-dev` when a newer dev release exists).
 
-The crate is not published; the tag is what Git dependencies pin. [docs/CONVENTIONS.md](docs/CONVENTIONS.md#releasing) has the procedure, including the version bump and the checks to do before tagging.
+The crates are not published; the tag is what Git dependencies pin. [docs/CONVENTIONS.md](docs/CONVENTIONS.md#releasing) has the procedure, including the version bump and the checks to do before tagging.
 
 ## License
 

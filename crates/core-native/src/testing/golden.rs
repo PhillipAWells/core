@@ -7,7 +7,7 @@
 //! not fail.
 //!
 //! Paths are relative to the working directory of the test, which for `cargo test` is the package
-//! root. Unlike the rest of `testing`, this module does file I/O (and reads [`UPDATE_ENV`]).
+//! root. This module does file I/O and reads [`UPDATE_ENV`].
 
 use std::fmt;
 use std::fs;
@@ -50,7 +50,7 @@ fn clip(line: &str) -> String {
 /// line-ending normalisation.
 ///
 /// ```
-/// use pawells_core::testing::golden::diff_str;
+/// use pawells_core_native::testing::golden::diff_str;
 ///
 /// assert_eq!(diff_str("a\r\nb", "a\nb"), None);
 /// assert!(diff_str("a\nb", "a\nc").unwrap().contains("line 2"));

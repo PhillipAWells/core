@@ -89,7 +89,7 @@ async fn fetch_guarded(
 
 `call` and `call_async` attribute each outcome to the circuit period the call was admitted in: an outcome from a call admitted before the last state transition is ignored. A panic inside the operation counts as a failure and then continues to unwind; dropping a `call_async` future between polls records nothing. By default one half-open probe runs at a time; `CircuitBreakerConfig::with_max_half_open_probes(Some(n))` changes the cap and `None` removes it; a call over the cap gets `CircuitError::Open`. `record_success` and `record_failure` called directly apply to whatever state the circuit is in when they arrive.
 
-The breaker takes its time from the `Clock` passed to `CircuitBreaker::new`. For real time on a native target pass `Arc::new(SystemClock)`; on `wasm32` implement `Clock` over the host's monotonic timer. A `ManualClock` makes breaker tests deterministic:
+The breaker takes its time from the `Clock` passed to `CircuitBreaker::new`. For real time on a native target pass `Arc::new(SystemClock)` from `pawells-core-native`; on `wasm32` implement `Clock` over the host's monotonic timer. A `ManualClock` makes breaker tests deterministic:
 
 ```rust
 use pawells_core::clock::ManualClock;

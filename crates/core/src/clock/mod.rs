@@ -1,10 +1,9 @@
-//! Injected time: the [`Clock`] trait, the native [`SystemClock`] and the deterministic
-//! [`ManualClock`].
+//! Injected time: the [`Clock`] trait and the deterministic [`ManualClock`].
 //!
 //! Code that needs the time takes a [`Clock`] instead of calling `std::time` itself, so tests
 //! control time and the same code runs on `wasm32-unknown-unknown`, where `std::time::Instant`
-//! and `SystemTime` are unusable. `SystemClock` exists only off wasm32; a browser clock is
-//! implemented against the trait by the browser host.
+//! and `SystemTime` are unusable. The operating-system clock is `SystemClock` in
+//! `pawells-core-native`; a browser clock is implemented against the trait by the browser host.
 //!
 //! `Clock` has no `Send + Sync` supertraits, like `Entropy` in the `ids` module. A native crate
 //! that shares one clock across threads names `Arc<dyn SharedClock>` at its own boundary;
@@ -23,13 +22,9 @@
 
 mod iso;
 mod manual;
-#[cfg(not(target_arch = "wasm32"))]
-mod system;
 
 pub use iso::format_iso8601_millis;
 pub use manual::ManualClock;
-#[cfg(not(target_arch = "wasm32"))]
-pub use system::SystemClock;
 
 use std::sync::Arc;
 

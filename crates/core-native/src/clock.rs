@@ -1,14 +1,21 @@
-//! The real clock, native targets only.
+//! The operating-system clock: [`SystemClock`], a [`Clock`] of `pawells-core`.
+//!
+//! ```
+//! use pawells_core::clock::Clock;
+//! use pawells_core_native::clock::SystemClock;
+//!
+//! assert!(SystemClock.now_millis() > 0);
+//! ```
 
 use std::sync::OnceLock;
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
-use super::Clock;
+use pawells_core::clock::Clock;
 
 /// The monotonic origin shared by every `SystemClock` in the process.
 static ORIGIN: OnceLock<Instant> = OnceLock::new();
 
-/// The operating-system clock. Absent on wasm32.
+/// The operating-system clock.
 ///
 /// Wall time comes from `SystemTime`; a time before the epoch is negative, and a value outside the
 /// `i64` nanosecond range saturates. The monotonic timeline counts nanoseconds from the first use

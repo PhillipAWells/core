@@ -35,7 +35,7 @@
 
 ## Project
 
-Foundational Rust crates and npm packages. The Rust crate `pawells-core` is in `crates/core`; the npm package `@pawells/core` is in `packages/core`.
+Foundational Rust crates and npm packages. The Rust crates `pawells-core` (`crates/core`) and `pawells-core-native` (`crates/core-native`) share the version; the npm package `@pawells/core` is in `packages/core`.
 
 - This repository is public. Never add private information, private repository names, email addresses or machine-specific paths.
 - Check: `sh scripts/check.sh` (project checks in `scripts/check.project.sh`)
@@ -47,11 +47,13 @@ Foundational Rust crates and npm packages. The Rust crate `pawells-core` is in `
 
 ## Crate rules
 
-- Depend on no other crate in this repository.
+- `pawells-core` depends on no other crate in this repository. `pawells-core-native` depends on it by path; never the reverse, dev-dependencies included.
+- `pawells-core` holds only code that runs on `wasm32-unknown-unknown`, with no target-specific code. Anything that needs the operating system goes in `pawells-core-native`.
+- `crates/core/clippy.toml` denies platform calls, and `scripts/check.project.sh` builds and lints core for wasm32. Allow them only in test code.
 - Each module sits behind a Cargo feature of its name; there are no default features and every feature builds alone.
 - Modules do not depend on one another, except that `resilience` enables `clock` (the circuit breaker reads a `Clock`). The only cross-feature code is the hex helpers in `digest` (`digest`, `encoding`) and `testing::ManualTimer` (`testing`, `resilience`, `clock`). `resilience` also compiles `sync` privately.
 - A new module needs a feature in `Cargo.toml`, a gated `pub mod` line in `src/lib.rs`, a row in the crate `README.md` and `SPEC.md` tables, a `docs/<name>/` set and its feature sets in `scripts/check.project.sh`.
-- `version`, `sync` and `scratch` are single files specified in the crate `SPEC.md`, with no `docs/` set.
+- `version` and `sync` are single files specified in the core `SPEC.md`, with no `docs/` set. `pawells-core-native` is specified in its `SPEC.md`.
 - A module root re-exports the items of its private submodules; that is the only public path of each item.
 - Name integration tests `tests/<feature>.rs` or `tests/<feature>_*.rs` and start them with `#![cfg(feature = "<feature>")]`.
 - Put `#[must_use]` on constructors, getters and pure functions that return a value.
@@ -68,6 +70,7 @@ Foundational Rust crates and npm packages. The Rust crate `pawells-core` is in `
 ## Read on demand
 
 - `packages/core/README.md`: before changing its public API.
-- `README.md`, `crates/core/README.md`: before changing installation or usage.
-- `crates/core/SPEC.md`: before changing features, `version`, `sync` or `scratch`.
+- `README.md`, `crates/core/README.md`, `crates/core-native/README.md`: before changing installation or usage.
+- `crates/core/SPEC.md`: before changing features, `version` or `sync`.
+- `crates/core-native/SPEC.md`: before changing that crate.
 - `crates/core/docs/<module>/RULES.md` and `SPEC.md`: before changing that module.

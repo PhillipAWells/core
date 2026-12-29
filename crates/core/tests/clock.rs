@@ -1,4 +1,6 @@
 #![cfg(feature = "clock")]
+// Test code may use threads, time and files; see clippy.toml.
+#![allow(clippy::disallowed_methods, clippy::disallowed_types)]
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -85,28 +87,6 @@ fn shared_manual_clock_is_seen_through_arc() {
     assert_eq!(dynamic.monotonic_nanos(), 1_000_000_000);
 }
 
-#[cfg(not(target_arch = "wasm32"))]
-mod system {
-    use pawells_core::clock::{Clock, SystemClock};
-
-    #[test]
-    fn system_clock_is_plausible_and_monotonic() {
-        let c = SystemClock;
-        // After 2020-01-01.
-        assert!(c.now_unix_nanos() > 1_577_836_800_000_000_000);
-        let a = c.monotonic_nanos();
-        let b = c.monotonic_nanos();
-        assert!(b >= a);
-        assert!(SystemClock.monotonic_nanos() >= b);
-    }
-
-    #[test]
-    fn system_clock_is_send_and_sync() {
-        fn assert_send_sync<T: Send + Sync>() {}
-        assert_send_sync::<SystemClock>();
-    }
-}
-
 mod iso {
     use pawells_core::clock::format_iso8601_millis as fmt;
 
@@ -154,8 +134,6 @@ fn shared_clock_is_implemented_for_thread_safe_clocks() {
     assert_shared::<Arc<ManualClock>>();
     assert_shared::<Box<dyn SharedClock>>();
     assert_shared::<dyn SharedClock>();
-    #[cfg(not(target_arch = "wasm32"))]
-    assert_shared::<pawells_core::clock::SystemClock>();
 }
 
 #[test]

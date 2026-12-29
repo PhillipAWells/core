@@ -29,7 +29,7 @@ static COUNTER: AtomicU64 = AtomicU64::new(0);
 /// # Examples
 ///
 /// ```
-/// use pawells_core::scratch::ScratchDir;
+/// use pawells_core_native::scratch::ScratchDir;
 ///
 /// let dir = ScratchDir::new("doc")?;
 /// std::fs::write(dir.path().join("file.txt"), "x")?;

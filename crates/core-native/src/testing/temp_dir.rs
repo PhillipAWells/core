@@ -13,7 +13,7 @@ static COUNTER: AtomicU64 = AtomicU64::new(0);
 /// the platform's default permissions.
 ///
 /// ```
-/// use pawells_core::testing::{TempDir, TempDirOptions};
+/// use pawells_core_native::testing::{TempDir, TempDirOptions};
 ///
 /// let options = TempDirOptions::new().fail_if_exists(true);
 /// let dir = TempDir::with_options("options-doc", &options);
@@ -75,14 +75,14 @@ impl TempDirOptions {
 ///
 /// The name is `<label>-<process id>-<nanoseconds>-<counter>` inside the base directory, so
 /// concurrent tests and threads never share one. A directory that cannot be removed on drop is
-/// left behind silently. The type derefs to [`Path`]. It is not available on wasm32.
+/// left behind silently. The type derefs to [`Path`].
 ///
 /// # Panics
 ///
 /// [`TempDir::new`] and [`TempDir::with_options`] panic when the directory cannot be created.
 ///
 /// ```
-/// let dir = pawells_core::testing::TempDir::new("doc");
+/// let dir = pawells_core_native::testing::TempDir::new("doc");
 /// std::fs::write(dir.join("file.txt"), "x").unwrap();
 /// let path = dir.to_path_buf();
 /// drop(dir);

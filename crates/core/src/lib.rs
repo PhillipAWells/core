@@ -1,16 +1,16 @@
-//! Small, dependency-light building blocks.
+//! Small, dependency-light building blocks that run on every target, `wasm32-unknown-unknown`
+//! included. Code that needs the operating system is in `pawells-core-native`.
 //!
 //! Each module sits behind a Cargo feature of the same name and is compiled only when that
 //! feature is enabled:
 //!
 //! | Feature | Module | Purpose |
 //! |---|---|---|
-//! | `clock` | `pawells_core::clock` | Injected time: `Clock`, `SystemClock` (native only), `ManualClock`. |
+//! | `clock` | `pawells_core::clock` | Injected time: `Clock`, `ManualClock`. |
 //! | `digest` | `pawells_core::digest` | SHA-256, HMAC-SHA-256 and a constant-time comparison. |
 //! | `encoding` | `pawells_core::encoding` | Strict hex and base64 encoding and decoding. |
 //! | `ids` | `pawells_core::ids` | `Id128`, `Uuid`, `TimeOrderedId`, `Entropy` and the token grammar. |
 //! | `resilience` | `pawells_core::resilience` | Retry backoff, a retry runner and a circuit breaker. |
-//! | `scratch` | `pawells_core::scratch` | `ScratchDir`, a self-cleaning scratch directory for tests (native only). |
 //! | `secrets` | `pawells_core::secrets` | Secret and PII detection, store gating and redaction. |
 //! | `sync` | `pawells_core::sync` | Poison-tolerant `lock`, `read` and `write` over `Mutex` and `RwLock`. |
 //! | `testing` | `pawells_core::testing` | `block_on`, seeded generator, golden files, sentinel assertions and `ContractReport`; with `clock` and `resilience` also `ManualTimer`. |
@@ -22,6 +22,8 @@
 //! `ManualTimer` when `clock` and `resilience` are also enabled.
 
 #![forbid(unsafe_code)]
+// The deny list of `clippy.toml` keeps platform calls out of the library; unit tests may use them.
+#![cfg_attr(test, allow(clippy::disallowed_methods, clippy::disallowed_types))]
 #![cfg_attr(
     not(test),
     deny(clippy::print_stdout, clippy::print_stderr, clippy::dbg_macro)
@@ -42,8 +44,6 @@ pub mod encoding;
 pub mod ids;
 #[cfg(feature = "resilience")]
 pub mod resilience;
-#[cfg(all(feature = "scratch", not(target_arch = "wasm32")))]
-pub mod scratch;
 #[cfg(feature = "secrets")]
 pub mod secrets;
 #[cfg(feature = "sync")]
