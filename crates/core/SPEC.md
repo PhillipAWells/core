@@ -22,7 +22,7 @@
 
 - There are no default features. With none enabled the crate is empty.
 - Features are additive: enabling one never changes another module's behaviour, and every combination must build. The only cross-feature items are `digest::{sha256_hex, hmac_sha256_hex}` (present when `digest` and `encoding` are both on); and `testing::ManualTimer` (present when `testing`, `resilience` and `clock` are all on). `resilience::Timer` needs no other feature.
-- `bson-serde` enables `bson`. Its typed `serde` layer is not implemented yet.
+- `bson-serde` enables `bson`.
 - `resilience` enables `clock`, because `CircuitBreaker` reads its time from a `Clock`.
 - `resilience` also compiles the `sync` module privately (not exported unless `sync` is on) for its breaker locks.
 - `clock`, `digest`, `encoding`, `ids`, `sync` and `testing` have no dependencies, do no I/O and build for `wasm32-unknown-unknown`. `version` has one dependency (`semver`, without its `std` feature).

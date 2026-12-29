@@ -15,7 +15,7 @@ Operating-system adapters for `pawells-core`. The crate depends on `pawells-core
 
 There are no default features, and every feature builds alone. The crate records no telemetry and prints nothing.
 
-The contracts of `entropy` and `tls` are in [`docs/entropy.md`](docs/entropy.md) and [`docs/tls.md`](docs/tls.md). The `http-client` module is empty so far; its contract will be in [`docs/http-client.md`](docs/http-client.md), which is not written yet. `https` URLs in `http-client` also need `tls`.
+The contracts of `entropy`, `http-client` and `tls` are in [`docs/entropy.md`](docs/entropy.md), [`docs/http-client.md`](docs/http-client.md) and [`docs/tls.md`](docs/tls.md). `https` URLs in `http-client` also need `tls`.
 
 ## Feature clock (`pawells_core_native::clock`)
 

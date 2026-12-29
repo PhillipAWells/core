@@ -13,8 +13,6 @@
 | `testing` | `pawells_core_native::testing` | Golden-file comparison and `TempDir`, for tests. |
 | `tls` | `pawells_core_native::tls` | `rustls` configuration builders. See [tls](docs/tls.md). |
 
-The `http-client` feature is declared but not implemented yet; its document does not exist yet either.
-
 See [SPEC.md](SPEC.md) for the contracts.
 
 ## Usage

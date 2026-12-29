@@ -6,7 +6,7 @@
 //!
 //! | Feature | Module | Purpose |
 //! |---|---|---|
-//! | `bson` | `pawells_core::bson` | A strict BSON codec; `bson-serde` will add `serde` support. |
+//! | `bson` | `pawells_core::bson` | A strict BSON codec; `bson-serde` adds `serde` support. |
 //! | `clock` | `pawells_core::clock` | Injected time: `Clock`, `ManualClock`. |
 //! | `digest` | `pawells_core::digest` | SHA-256, HMAC-SHA-256 and a constant-time comparison. |
 //! | `encoding` | `pawells_core::encoding` | Strict hex and base64 encoding and decoding. |
