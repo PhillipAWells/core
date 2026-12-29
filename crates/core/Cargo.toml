@@ -10,9 +10,12 @@ description = "Small, dependency-light building blocks, each behind a Cargo feat
 
 [features]
 # Every module is opt-in: nothing is compiled unless a feature asks for it.
+bson = ["dep:thiserror"]
+bson-serde = ["bson", "dep:serde"]
 clock = []
 digest = []
 encoding = []
+http = ["dep:httparse", "dep:thiserror"]
 ids = []
 resilience = ["clock", "dep:thiserror"]
 secrets = ["dep:regex", "dep:serde_json", "dep:thiserror"]
@@ -22,14 +25,17 @@ uri = ["dep:thiserror", "dep:url"]
 version = ["dep:semver"]
 
 [dependencies]
+httparse = { workspace = true, optional = true }
 regex = { workspace = true, optional = true }
 semver = { workspace = true, optional = true }
+serde = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
 thiserror = { workspace = true, optional = true }
 url = { workspace = true, optional = true }
 
 [dev-dependencies]
 futures-util.workspace = true
+serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
 tokio = { workspace = true, features = ["rt", "macros", "time", "test-util"] }
 

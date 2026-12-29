@@ -6,8 +6,11 @@
 //! | Feature | Module | Purpose |
 //! |---|---|---|
 //! | `clock` | `pawells_core_native::clock` | `SystemClock`, the operating-system `Clock`. |
+//! | `entropy` | `pawells_core_native::entropy` | Operating-system randomness (not implemented yet). |
+//! | `http-client` | `pawells_core_native::http_client` | A blocking HTTP client (not implemented yet). |
 //! | `scratch` | `pawells_core_native::scratch` | `ScratchDir`, a self-cleaning scratch directory. |
 //! | `testing` | `pawells_core_native::testing` | Golden files and `TempDir`. |
+//! | `tls` | `pawells_core_native::tls` | `rustls` configuration builders (not implemented yet). |
 
 #![forbid(unsafe_code)]
 #![cfg_attr(
@@ -22,10 +25,16 @@
 
 #[cfg(feature = "clock")]
 pub mod clock;
+#[cfg(feature = "entropy")]
+pub mod entropy;
+#[cfg(feature = "http-client")]
+pub mod http_client;
 #[cfg(feature = "scratch")]
 pub mod scratch;
 #[cfg(feature = "testing")]
 pub mod testing;
+#[cfg(feature = "tls")]
+pub mod tls;
 
 /// Compiles and runs the fenced `rust` blocks of `README.md` under `cargo test --doc`.
 #[cfg(doctest)]

@@ -11,11 +11,19 @@ description = "Operating-system adapters for pawells-core, each behind a Cargo f
 [features]
 # Every module is opt-in: nothing is compiled unless a feature asks for it.
 clock = ["pawells-core/clock"]
+entropy = ["pawells-core/ids", "dep:getrandom", "dep:thiserror"]
+# `https` URLs need `tls` as well; without it they are rejected.
+http-client = ["pawells-core/http", "dep:thiserror"]
 scratch = []
 testing = []
+tls = ["dep:rustls", "dep:rustls-native-certs", "dep:thiserror"]
 
 [dependencies]
 pawells-core.workspace = true
+getrandom = { workspace = true, optional = true }
+rustls = { workspace = true, optional = true, features = ["ring"] }
+rustls-native-certs = { workspace = true, optional = true }
+thiserror = { workspace = true, optional = true }
 
 [lints]
 workspace = true

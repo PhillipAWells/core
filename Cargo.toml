@@ -13,10 +13,17 @@ repository = "https://github.com/PhillipAWells/core"
 
 [workspace.dependencies]
 pawells-core = { path = "crates/core" }
+# Without default features; a feature that needs more asks for it.
+getrandom = { version = "0.4", default-features = false }
+httparse = "1.10"
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 regex = "1"
+# The provider is chosen by the crate that uses it.
+rustls = { version = "0.23", default-features = false, features = ["std", "tls12"] }
+rustls-native-certs = "0.8"
 # no_std plus alloc, so wasm32-safe.
 semver = { version = "1", default-features = false }
+serde = "1"
 # preserve_order keeps object keys in insertion order in redacted output.
 serde_json = { version = "1", features = ["float_roundtrip", "preserve_order"] }
 thiserror = "2"

@@ -7,8 +7,13 @@
 | Feature | Module | Purpose |
 |---|---|---|
 | `clock` | `pawells_core_native::clock` | `SystemClock`, the operating-system implementation of `pawells_core::clock::Clock`. |
+| `entropy` | `pawells_core_native::entropy` | Operating-system randomness. See [entropy](docs/entropy.md). |
+| `http-client` | `pawells_core_native::http_client` | A blocking HTTP client; `https` also needs `tls`. See [http-client](docs/http-client.md). |
 | `scratch` | `pawells_core_native::scratch` | `ScratchDir`: a uniquely named directory removed recursively on drop, with `keep`. |
 | `testing` | `pawells_core_native::testing` | Golden-file comparison and `TempDir`, for tests. |
+| `tls` | `pawells_core_native::tls` | `rustls` configuration builders. See [tls](docs/tls.md). |
+
+The `entropy`, `http-client` and `tls` features are declared but not implemented yet; their documents do not exist yet either.
 
 See [SPEC.md](SPEC.md) for the contracts.
 

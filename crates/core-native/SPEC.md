@@ -7,10 +7,15 @@ Operating-system adapters for `pawells-core`. The crate depends on `pawells-core
 | Feature | Enables | Also turns on |
 |---|---|---|
 | `clock` | `pawells_core_native::clock` | `pawells-core/clock` |
+| `entropy` | `pawells_core_native::entropy` | `pawells-core/ids`, `getrandom`, `thiserror` |
+| `http-client` | `pawells_core_native::http_client` | `pawells-core/http`, `thiserror` |
 | `scratch` | `pawells_core_native::scratch` | none |
 | `testing` | `pawells_core_native::testing` | none |
+| `tls` | `pawells_core_native::tls` | `rustls` (`ring`), `rustls-native-certs`, `thiserror` |
 
 There are no default features, and every feature builds alone. The crate records no telemetry and prints nothing.
+
+The `entropy`, `http-client` and `tls` modules are empty so far. Their contracts will be in [`docs/entropy.md`](docs/entropy.md), [`docs/http-client.md`](docs/http-client.md) and [`docs/tls.md`](docs/tls.md), which are not written yet. `https` URLs in `http-client` also need `tls`.
 
 ## Feature clock (`pawells_core_native::clock`)
 

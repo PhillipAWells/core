@@ -6,12 +6,12 @@ set -eu
 cd "$(dirname "$0")/.."
 
 # Each feature set must build and pass on its own.
-for features in resilience secrets uri clock digest encoding ids testing version sync \
-  digest,encoding testing,clock testing,resilience,clock; do
+for features in resilience secrets uri clock digest encoding ids testing version sync http bson bson-serde \
+  digest,encoding testing,clock testing,resilience,clock http,testing; do
   cargo test --locked -p pawells-core --no-default-features --features "$features"
 done
 
-for features in clock scratch testing; do
+for features in clock scratch testing entropy tls http-client tls,http-client; do
   cargo test --locked -p pawells-core-native --no-default-features --features "$features"
   cargo clippy --locked -p pawells-core-native --all-targets --no-default-features --features "$features" -- -D warnings
 done
@@ -25,7 +25,7 @@ if [ ! -d "$(rustc --print target-libdir --target "$wasm")" ]; then
   rustup target add "$wasm"
 fi
 cargo build --locked -p pawells-core --target "$wasm" --all-features
-for features in resilience secrets uri clock digest encoding ids testing version sync; do
+for features in resilience secrets uri clock digest encoding ids testing version sync http bson bson-serde; do
   cargo check --locked -p pawells-core --target "$wasm" --no-default-features --features "$features"
 done
 cargo clippy --locked -p pawells-core --target "$wasm" --lib --all-features -- -D warnings

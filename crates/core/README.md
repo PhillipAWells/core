@@ -6,6 +6,9 @@
 
 | Feature | Module | Purpose | Docs |
 |---|---|---|---|
+| `bson` | `pawells_core::bson` | A strict BSON codec. | [README](docs/bson/README.md), [SPEC](docs/bson/SPEC.md) |
+| `bson-serde` | `pawells_core::bson` | `serde` support for `bson`, which it enables. | [README](docs/bson/README.md), [SPEC](docs/bson/SPEC.md) |
+| `http` | `pawells_core::http` | A sans-io HTTP/1.1 codec. | [README](docs/http/README.md), [SPEC](docs/http/SPEC.md) |
 | `resilience` | `pawells_core::resilience` | Retry backoff, a runtime-free retry runner, a circuit breaker that reads an injected `Clock` and the runtime-free `Timer` sleep port. | [README](docs/resilience/README.md), [SPEC](docs/resilience/SPEC.md) |
 | `secrets` | `pawells_core::secrets` | Secret and sensitive-content detection, store gating and redaction. | [README](docs/secrets/README.md), [SPEC](docs/secrets/SPEC.md) |
 | `uri` | `pawells_core::uri` | Transport-security URI policy: HTTPS/WSS enforcement, plaintext rules and private-host blocking. | [README](docs/uri/README.md), [SPEC](docs/uri/SPEC.md) |
@@ -16,6 +19,8 @@
 | `version` | `pawells_core::version` | Semantic version and requirement parsing, matching and precedence as free functions over strings. | [SPEC](SPEC.md) |
 | `sync` | `pawells_core::sync` | Poison-tolerant `lock`, `read` and `write` over `Mutex` and `RwLock`. | [SPEC](SPEC.md) |
 | `testing` | `pawells_core::testing` | `block_on`, `poll_once`, seeded generator, sentinel assertions and `ContractReport`; with `clock` and `resilience` also `ManualTimer`. | [README](docs/testing/README.md), [SPEC](docs/testing/SPEC.md) |
+
+The `bson`, `bson-serde` and `http` features are declared but not implemented yet; their documents do not exist yet either.
 
 ## Usage
 
