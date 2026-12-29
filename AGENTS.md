@@ -3,7 +3,7 @@
 <!-- >>> baseline -->
 ## Shared rules
 
-- Do not commit on `main` or `dev`. Work in a worktree on a `feature/` or `fix/` branch off `dev`, or a `hotfix/` branch off `main`.
+- Do not commit on `main` or `dev`, except the first commit of a new repository. Work in a worktree on a `feature/` or `fix/` branch off `dev`, or a `hotfix/` branch off `main`.
 - Use merge commits only. Merge hotfixes into both `main` and `dev`. Remove merged branches and worktrees.
 - Merge into `main` only a commit that passed CI. Contributors who are not code owners use pull requests.
 - Use Conventional Commits. Add no AI attribution or contributor credits.

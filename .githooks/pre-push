@@ -9,4 +9,8 @@ if [ -n "$changes" ]; then
   exit 1
 fi
 
+# Git points hooks at this repository. Tests that run Git must not inherit that.
+# shellcheck disable=SC2046
+unset $(git rev-parse --local-env-vars)
+
 exec sh scripts/check.sh
