@@ -20,7 +20,7 @@
 | `sync` | `pawells_core::sync` | Poison-tolerant `lock`, `read` and `write` over `Mutex` and `RwLock`. | [SPEC](SPEC.md) |
 | `testing` | `pawells_core::testing` | `block_on`, `poll_once`, seeded generator, sentinel assertions and `ContractReport`; with `clock` and `resilience` also `ManualTimer`. | [README](docs/testing/README.md), [SPEC](docs/testing/SPEC.md) |
 
-The `bson`, `bson-serde` and `http` features are declared but not implemented yet; their documents do not exist yet either.
+The typed `serde` layer of `bson-serde` is declared but not implemented yet; the feature currently adds nothing to `bson`.
 
 ## Usage
 

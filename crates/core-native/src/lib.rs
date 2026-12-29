@@ -6,11 +6,11 @@
 //! | Feature | Module | Purpose |
 //! |---|---|---|
 //! | `clock` | `pawells_core_native::clock` | `SystemClock`, the operating-system `Clock`. |
-//! | `entropy` | `pawells_core_native::entropy` | Operating-system randomness (not implemented yet). |
+//! | `entropy` | `pawells_core_native::entropy` | Operating-system randomness. |
 //! | `http-client` | `pawells_core_native::http_client` | A blocking HTTP client (not implemented yet). |
 //! | `scratch` | `pawells_core_native::scratch` | `ScratchDir`, a self-cleaning scratch directory. |
 //! | `testing` | `pawells_core_native::testing` | Golden files and `TempDir`. |
-//! | `tls` | `pawells_core_native::tls` | `rustls` configuration builders (not implemented yet). |
+//! | `tls` | `pawells_core_native::tls` | `rustls` configuration builders. |
 
 #![forbid(unsafe_code)]
 #![cfg_attr(

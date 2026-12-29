@@ -22,7 +22,7 @@
 
 - There are no default features. With none enabled the crate is empty.
 - Features are additive: enabling one never changes another module's behaviour, and every combination must build. The only cross-feature items are `digest::{sha256_hex, hmac_sha256_hex}` (present when `digest` and `encoding` are both on); and `testing::ManualTimer` (present when `testing`, `resilience` and `clock` are all on). `resilience::Timer` needs no other feature.
-- `bson-serde` enables `bson`. The `bson` and `http` modules are empty so far.
+- `bson-serde` enables `bson`. Its typed `serde` layer is not implemented yet.
 - `resilience` enables `clock`, because `CircuitBreaker` reads its time from a `Clock`.
 - `resilience` also compiles the `sync` module privately (not exported unless `sync` is on) for its breaker locks.
 - `clock`, `digest`, `encoding`, `ids`, `sync` and `testing` have no dependencies, do no I/O and build for `wasm32-unknown-unknown`. `version` has one dependency (`semver`, without its `std` feature).
@@ -41,8 +41,8 @@ The crate records no telemetry and prints nothing (`#![cfg_attr(not(test), deny(
 
 ## Module specifications
 
-- `bson`, `bson-serde`: [`docs/bson/SPEC.md`](docs/bson/SPEC.md) (not written yet)
-- `http`: [`docs/http/SPEC.md`](docs/http/SPEC.md) (not written yet)
+- `bson`, `bson-serde`: [`docs/bson/SPEC.md`](docs/bson/SPEC.md)
+- `http`: [`docs/http/SPEC.md`](docs/http/SPEC.md)
 - `resilience`: [`docs/resilience/SPEC.md`](docs/resilience/SPEC.md)
 - `secrets`: [`docs/secrets/SPEC.md`](docs/secrets/SPEC.md)
 - `uri`: [`docs/uri/SPEC.md`](docs/uri/SPEC.md)

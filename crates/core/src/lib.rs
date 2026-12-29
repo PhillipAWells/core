@@ -6,11 +6,11 @@
 //!
 //! | Feature | Module | Purpose |
 //! |---|---|---|
-//! | `bson` | `pawells_core::bson` | A strict BSON codec (not implemented yet); `bson-serde` adds `serde` support. |
+//! | `bson` | `pawells_core::bson` | A strict BSON codec; `bson-serde` will add `serde` support. |
 //! | `clock` | `pawells_core::clock` | Injected time: `Clock`, `ManualClock`. |
 //! | `digest` | `pawells_core::digest` | SHA-256, HMAC-SHA-256 and a constant-time comparison. |
 //! | `encoding` | `pawells_core::encoding` | Strict hex and base64 encoding and decoding. |
-//! | `http` | `pawells_core::http` | A sans-io HTTP/1.1 codec (not implemented yet). |
+//! | `http` | `pawells_core::http` | A sans-io HTTP/1.1 codec. |
 //! | `ids` | `pawells_core::ids` | `Id128`, `Uuid`, `TimeOrderedId`, `Entropy` and the token grammar. |
 //! | `resilience` | `pawells_core::resilience` | Retry backoff, a retry runner and a circuit breaker. |
 //! | `secrets` | `pawells_core::secrets` | Secret and PII detection, store gating and redaction. |
