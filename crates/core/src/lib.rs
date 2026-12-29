@@ -17,8 +17,8 @@
 //! | `uri` | `pawells_core::uri` | Policy-checked URI and URL parsing. |
 //! | `version` | `pawells_core::version` | Semantic version and requirement parsing, matching and precedence. |
 //!
-//! No feature is on by default. The modules do not depend on one another; `digest` and `encoding` share two hex helpers only when both
-//! are enabled, `resilience` adds `CircuitBreaker::with_clock` when `clock` is also enabled, and `testing` adds
+//! No feature is on by default. Apart from `resilience` on `clock`, the modules do not depend on one another; `digest` and `encoding` share two hex helpers only when both
+//! are enabled, `resilience` enables `clock` (its circuit breaker reads a `Clock`), and `testing` adds
 //! `ManualTimer` when `clock` and `resilience` are also enabled.
 
 #![forbid(unsafe_code)]

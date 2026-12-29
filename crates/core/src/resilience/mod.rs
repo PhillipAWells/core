@@ -16,10 +16,15 @@
 //! The retry runner knows nothing about the breaker; compose them by guarding each attempt:
 //!
 //! ```
-//! use pawells_core::resilience::{CircuitBreaker, CircuitError, Retry, RetryError, RetryPolicy};
+//! use pawells_core::clock::ManualClock;
+//! use pawells_core::resilience::{
+//!     CircuitBreaker, CircuitBreakerConfig, CircuitError, Retry, RetryError, RetryPolicy,
+//! };
+//! use std::sync::Arc;
 //! use futures_util::FutureExt as _;
 //!
-//! let breaker = CircuitBreaker::default();
+//! let breaker =
+//!     CircuitBreaker::new(CircuitBreakerConfig::default(), Arc::new(ManualClock::new(0)))?;
 //!
 //! // Stop retrying as soon as the breaker rejects the call.
 //! let result = Retry::new(RetryPolicy::default())
@@ -35,6 +40,7 @@
 //!
 //! let outcome: Result<&str, RetryError<CircuitError<&str>>> = result;
 //! assert_eq!(outcome, Ok("response"));
+//! # Ok::<(), pawells_core::resilience::ResilienceError>(())
 //! ```
 
 mod backoff;

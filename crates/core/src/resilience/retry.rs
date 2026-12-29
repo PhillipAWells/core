@@ -228,11 +228,14 @@ where
 /// [`RetryError::Exhausted`] after `max_retries + 1` failed attempts, carrying the last error.
 ///
 /// ```
-/// use pawells_core::resilience::{CircuitBreaker, RetryPolicy, retry};
+/// use pawells_core::clock::ManualClock;
+/// use pawells_core::resilience::{CircuitBreaker, CircuitBreakerConfig, RetryPolicy, retry};
+/// use std::sync::Arc;
 /// use futures_util::FutureExt as _;
 /// use std::cell::Cell;
 ///
-/// let breaker = CircuitBreaker::default();
+/// let breaker =
+///     CircuitBreaker::new(CircuitBreakerConfig::default(), Arc::new(ManualClock::new(0)))?;
 /// let calls = Cell::new(0_u32);
 /// let policy = RetryPolicy::default().with_max_retries(3);
 ///
@@ -249,6 +252,7 @@ where
 ///
 /// assert_eq!(result.ok(), Some("done"));
 /// assert_eq!(calls.get(), 3);
+/// # Ok::<(), pawells_core::resilience::ResilienceError>(())
 /// ```
 pub async fn retry<T, E, Op, OpFut, Sleep, SleepFut>(
     policy: &RetryPolicy,

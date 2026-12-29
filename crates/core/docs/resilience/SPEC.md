@@ -4,7 +4,7 @@ Public-API specification and invariants for `pawells_core::resilience`. See `REA
 
 ## Purpose
 
-Retry backoff, a retry runner and a circuit breaker for fallible operations. The module uses no async runtime: it is built on `std::future::Future` and `std::time::Duration`, with `std::time::Instant` only in the native-only `*_at(Instant)` wrappers, and the caller supplies the sleep function. It performs no I/O and spawns nothing.
+Retry backoff, a retry runner and a circuit breaker for fallible operations. The module uses no async runtime: it is built on `std::future::Future` and `std::time::Duration`, the caller supplies the sleep function and the circuit breaker reads an injected `Clock` (the `resilience` feature enables `clock`). It performs no I/O and spawns nothing.
 
 ## Public API
 
@@ -42,12 +42,9 @@ pub struct CircuitBreaker;                 // Send + Sync
 #[non_exhaustive] pub struct CircuitBreakerConfig { pub failure_threshold: u32, pub reset_timeout: Duration, pub success_threshold: u32, pub max_half_open_probes: Option<u32> }
 #[non_exhaustive] pub enum CircuitState { Closed, Open, HalfOpen }
 impl CircuitBreaker {
-    pub fn new(config: CircuitBreakerConfig) -> Result<Self, ResilienceError>;  // always Err on wasm32
-    pub fn with_external_time(config: CircuitBreakerConfig) -> Result<Self, ResilienceError>;  // every target
+    pub fn new(config: CircuitBreakerConfig, clock: Arc<dyn Clock + Send + Sync>) -> Result<Self, ResilienceError>;
     pub fn config(&self) -> &CircuitBreakerConfig;
-    #[cfg(feature = "clock")]
-    pub fn with_clock(config: CircuitBreakerConfig, clock: Arc<dyn Clock + Send + Sync>) -> Result<Self, ResilienceError>;
-    // Core path: `now` is a point on a monotonic u64-nanosecond timeline. No feature, every target.
+    // Core path: `now` is a point on a monotonic u64-nanosecond timeline.
     pub fn state_at_nanos(&self, now: u64) -> CircuitState;
     pub fn allows_request_at_nanos(&self, now: u64) -> bool;
     pub fn record_success_at_nanos(&self, now: u64);
@@ -57,11 +54,6 @@ impl CircuitBreaker {
     pub fn allows_request(&self) -> bool;
     pub fn record_success(&self);
     pub fn record_failure(&self);
-    // Wrappers over the nanos forms; `#[cfg(not(target_arch = "wasm32"))]`.
-    pub fn state_at(&self, now: Instant) -> CircuitState;
-    pub fn allows_request_at(&self, now: Instant) -> bool;
-    pub fn record_success_at(&self, now: Instant);
-    pub fn record_failure_at(&self, now: Instant);
     pub fn reset(&self);
     pub fn call<T, E>(&self, op: impl FnOnce() -> Result<T, E>) -> Result<T, CircuitError<E>>;
     pub async fn call_async<T, E, F, Fut>(&self, op: F) -> Result<T, CircuitError<E>>;   // F: FnOnce() -> Fut
@@ -73,7 +65,7 @@ impl CircuitBreaker {
 ```
 
 - Every public struct with public fields and every public enum is `#[non_exhaustive]`: outside the module, build the config structs from `Default` plus the `with_*` builders (each field has one; `CircuitBreakerConfig::with_max_half_open_probes` takes an `Option<u32>`) and match the enums with a wildcard arm.
-- `Backoff`, `RetryPolicy`, `CircuitBreakerConfig` implement `Default` and `Debug`, `Clone`, `Copy`, `PartialEq` (`Eq` on the config); `CircuitBreaker` implements `Default` (closed, default config; not on `wasm32`) and `Debug`. The error enums derive `Debug`, `Clone`, `PartialEq`, `Eq`.
+- `Backoff`, `RetryPolicy`, `CircuitBreakerConfig` implement `Default` and `Debug`, `Clone`, `Copy`, `PartialEq` (`Eq` on the config); `CircuitBreaker` implements `Debug` (it has no `Default`: it needs a clock). The error enums derive `Debug`, `Clone`, `PartialEq`, `Eq`.
 - Defaults: `Backoff` is exponential, 1 s initial delay, 30 s cap, multiplier 2, jitter 0.2. `RetryPolicy` is 3 retries. `CircuitBreakerConfig` is 5 failures, 30 s reset timeout, 1 success, 1 half-open probe at a time.
 - `RetryError` also has `attempts()`, `last_error()` and `into_last_error()`.
 
@@ -106,13 +98,12 @@ State transitions, evaluated under one lock. "Refresh" first moves an `Open` cir
 | `Open` | no | no effect | ignored |
 | `HalfOpen` | yes, unless `max_half_open_probes` is set and that many `call`/`call_async` probes are in flight | count + 1; at `success_threshold` the circuit closes and all counters clear | the circuit opens |
 
-- Opening records `opened_at = now` and clears both counters. Closing and `reset()` clear both counters and `opened_at`.
+- Opening records `opened_at = now` and clears both counters. Closing and `reset()` clear both counters.
 - `state`, `allows_request` and every `record_*` refresh first, so reading the state can perform the open-to-half-open transition.
-- Time: the state machine runs on a monotonic `u64` nanosecond timeline. `opened_at` is nanoseconds and elapsed time is `now.saturating_sub(opened_at)`, so a value before the opening counts as no time elapsed and nothing panics; the reset timeout is `Duration::as_nanos` saturated at `u64::MAX`. The `*_at_nanos(now)` forms are the single code path and need no feature.
-- The plain forms read the time: a breaker built with `with_clock` reads `Clock::monotonic_nanos`; any other breaker reads `Instant::now()` on native targets; on `wasm32` `new` fails and `Default` is absent, and a `with_external_time` breaker has no time source, so its plain forms count the reset timeout as elapsed: an open circuit is half-open at the next plain read (so it never stays open for good), and after a trip only `max_half_open_probes` throttles `call`/`call_async`. A circuit opened that way records no `opened_at`; a later `*_at_nanos` refresh then also counts the timeout as elapsed. `call` and `call_async` use the plain-form time for admission and for recording the outcome.
-- The `*_at(Instant)` forms exist only off `wasm32` and delegate to the nanos forms: the first `Instant` a breaker sees is nanosecond zero of its `Instant` timeline, later instants are offsets from it and earlier ones count as zero. A breaker uses one time source; the `Instant`, `*_at_nanos` and clock timelines are not interchangeable.
-- `with_clock` validates the configuration like `new` and shares the clock as `Arc<dyn Clock + Send + Sync>` so the breaker stays `Send + Sync` (`Clock` itself has no such supertraits; `ManualClock` qualifies). It is available with features `resilience` and `clock`; without `clock`, `resilience` does not depend on the `clock` module.
-- `CircuitBreakerConfig::validate` returns `InvalidConfig` if `failure_threshold` or `success_threshold` is zero, or `max_half_open_probes` is `Some(0)`. `CircuitBreaker::new` and `CircuitBreaker::with_external_time` validate. `new` reads `Instant::now` for the plain forms and on `wasm32` always returns `InvalidConfig { setting: "circuit breaker time source", .. }` (no time source); `with_external_time(config)` builds on every target for callers that pass time through the `*_at_nanos` forms, and `with_clock` is the way to a real reset timeout on `wasm32`. A zero `reset_timeout` is allowed (the circuit is half-open immediately).
+- Time: the state machine runs on a monotonic `u64` nanosecond timeline. `opened_at` is nanoseconds and elapsed time is `now.saturating_sub(opened_at)`, so a value before the opening counts as no time elapsed and nothing panics; the reset timeout is `Duration::as_nanos` saturated at `u64::MAX`. The `*_at_nanos(now)` forms are the single code path.
+- The plain forms (`state`, `allows_request`, `record_success`, `record_failure`, `call`, `call_async`) read `Clock::monotonic_nanos` of the clock given to `new` and use it for admission and for recording the outcome. The breaker reads no other time source and behaves the same on every target. A breaker uses one timeline: values passed to the `*_at_nanos` forms must come from the same source as the clock.
+- The clock is shared as `Arc<dyn Clock + Send + Sync>` so the breaker stays `Send + Sync` (`Clock` itself has no such supertraits; `ManualClock` qualifies).
+- `CircuitBreakerConfig::validate` returns `InvalidConfig` if `failure_threshold` or `success_threshold` is zero, or `max_half_open_probes` is `Some(0)`. `CircuitBreaker::new` validates. A zero `reset_timeout` is allowed (the circuit is half-open immediately).
 - The state carries an epoch that increments on every state transition: closed to open, open to half-open (the lazy refresh, once), half-open to closed, half-open to open, and `reset()` (which bumps it even from closed).
 - `max_half_open_probes` (default `Some(1)`: one probe at a time, so a recovering dependency is not hit by a herd; `None` is unlimited) caps the `call`/`call_async` operations admitted in one half-open period that have not finished yet. A call takes a slot at admission and releases it when it finishes, panics or (for `call_async`) is dropped; every state transition clears the count. Direct `record_*` calls and `state` neither take nor release slots.
 - `call` and `call_async` return `CircuitError::Open` without running the operation when `allows_request` is false; otherwise they run it and record success or failure, returning `CircuitError::Inner(error)` for an error. Admission and the epoch are read in one lock acquisition, and the outcome is recorded against that epoch: an outcome from a call admitted before the last state transition is ignored (for example, a late success from a call admitted while closed does not close a half-open circuit). Within one epoch outcomes apply as in the table above.
@@ -160,11 +151,11 @@ State transitions, evaluated under one lock. "Refresh" first moves an `Open` cir
 
 ## Invariants
 
-- No async runtime, no I/O, no spawned tasks; time enters only through the caller's sleep function, a `Timer`, the `*_at_nanos` arguments, the `Clock` given to `with_clock` and, natively, `Instant`.
+- No async runtime, no I/O, no spawned tasks; time enters only through the caller's sleep function, a `Timer`, the `*_at_nanos` arguments and the `Clock` given to `CircuitBreaker::new`.
 - Library code does not panic and uses no `unsafe`.
 - No lock is held across an `await` or while user code runs.
 
 ## Design notes
 
 - Durations are read as whole milliseconds because `as_millis() as f64` is exact, whereas multiplying `as_secs_f64()` by 1000 can floor to the wrong millisecond.
-- A breaker with no time source treats the reset timeout as elapsed, so an externally timed circuit is never stuck open.
+- The clock is a required argument, so no breaker lacks a time source and the crate names no platform clock in this module.

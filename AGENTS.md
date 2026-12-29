@@ -49,7 +49,7 @@ Foundational Rust crates and npm packages. The Rust crate `pawells-core` is in `
 
 - Depend on no other crate in this repository.
 - Each module sits behind a Cargo feature of its name; there are no default features and every feature builds alone.
-- Modules do not depend on one another. The only cross-feature code is the hex helpers in `digest` (`digest`, `encoding`), `CircuitBreaker::with_clock` (`resilience`, `clock`) and `testing::ManualTimer` (`testing`, `resilience`, `clock`). `resilience` also compiles `sync` privately.
+- Modules do not depend on one another, except that `resilience` enables `clock` (the circuit breaker reads a `Clock`). The only cross-feature code is the hex helpers in `digest` (`digest`, `encoding`) and `testing::ManualTimer` (`testing`, `resilience`, `clock`). `resilience` also compiles `sync` privately.
 - A new module needs a feature in `Cargo.toml`, a gated `pub mod` line in `src/lib.rs`, a row in the crate `README.md` and `SPEC.md` tables, a `docs/<name>/` set and its feature sets in `scripts/check.project.sh`.
 - `version`, `sync` and `scratch` are single files specified in the crate `SPEC.md`, with no `docs/` set.
 - A module root re-exports the items of its private submodules; that is the only public path of each item.

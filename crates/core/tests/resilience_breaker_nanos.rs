@@ -1,34 +1,40 @@
 #![cfg(feature = "resilience")]
 
-//! The nanosecond forms of the breaker are the core path; the `Instant` forms wrap them and
-//! must agree on every transition.
+//! The nanosecond forms of the breaker must agree with the plain forms, which read the clock,
+//! on every transition.
 
-use std::time::{Duration, Instant};
+use std::sync::Arc;
+use std::time::Duration;
 
+use pawells_core::clock::ManualClock;
 use pawells_core::resilience::{CircuitBreaker, CircuitBreakerConfig, CircuitState};
 
 const MS: u64 = 1_000_000;
 
+fn build(config: CircuitBreakerConfig) -> CircuitBreaker {
+    CircuitBreaker::new(config, Arc::new(ManualClock::new(0))).unwrap()
+}
+
+fn config() -> CircuitBreakerConfig {
+    CircuitBreakerConfig::default()
+        .with_failure_threshold(2)
+        .with_reset_timeout(Duration::from_millis(1000))
+        .with_success_threshold(2)
+}
+
 fn make() -> CircuitBreaker {
-    CircuitBreaker::new(
-        CircuitBreakerConfig::default()
-            .with_failure_threshold(2)
-            .with_reset_timeout(Duration::from_millis(1000))
-            .with_success_threshold(2),
-    )
-    .unwrap()
+    build(config())
 }
 
 #[test]
-fn external_time_breaker_validates_and_runs_on_the_nanos_forms() {
+fn a_breaker_validates_and_runs_on_the_nanos_forms() {
     let invalid = CircuitBreakerConfig::default().with_failure_threshold(0);
-    assert!(CircuitBreaker::with_external_time(invalid).is_err());
-    let breaker = CircuitBreaker::with_external_time(
+    assert!(CircuitBreaker::new(invalid, Arc::new(ManualClock::new(0))).is_err());
+    let breaker = build(
         CircuitBreakerConfig::default()
             .with_failure_threshold(1)
             .with_reset_timeout(Duration::from_millis(10)),
-    )
-    .unwrap();
+    );
     breaker.record_failure_at_nanos(0);
     assert_eq!(breaker.state_at_nanos(5 * MS), CircuitState::Open);
     assert_eq!(breaker.state_at_nanos(10 * MS), CircuitState::HalfOpen);
@@ -62,31 +68,32 @@ const SCRIPT: &[(u64, Step)] = &[
 ];
 
 #[test]
-fn the_instant_forms_and_the_nanos_forms_agree_on_every_transition() {
-    let by_instant = make();
+fn the_clock_forms_and_the_nanos_forms_agree_on_every_transition() {
+    let clock = Arc::new(ManualClock::new(0));
+    let by_clock = CircuitBreaker::new(config(), clock.clone()).unwrap();
     let by_nanos = make();
-    let base = Instant::now();
-    let origin = 5_000_000_000_u64;
+    let mut elapsed = 0;
     let mut seen = Vec::new();
     for &(offset, step) in SCRIPT {
-        let at = base + Duration::from_millis(offset);
-        let nanos = origin + offset * MS;
+        clock.advance(Duration::from_millis(offset - elapsed));
+        elapsed = offset;
+        let nanos = offset * MS;
         match step {
             Step::Failure => {
-                by_instant.record_failure_at(at);
+                by_clock.record_failure();
                 by_nanos.record_failure_at_nanos(nanos);
             }
             Step::Success => {
-                by_instant.record_success_at(at);
+                by_clock.record_success();
                 by_nanos.record_success_at_nanos(nanos);
             }
             Step::Check => {}
         }
-        let a = by_instant.state_at(at);
+        let a = by_clock.state();
         let b = by_nanos.state_at_nanos(nanos);
         assert_eq!(a, b, "state differs at {offset} ms");
         assert_eq!(
-            by_instant.allows_request_at(at),
+            by_clock.allows_request(),
             by_nanos.allows_request_at_nanos(nanos),
             "admission differs at {offset} ms"
         );
@@ -127,26 +134,23 @@ fn a_nanos_value_before_the_opening_counts_as_no_time_elapsed() {
 }
 
 #[test]
-fn an_instant_before_the_first_one_seen_counts_as_the_start_of_the_timeline() {
-    let breaker = make();
-    let base = Instant::now();
-    breaker.record_failure_at(base + Duration::from_secs(5));
-    breaker.record_failure_at(base + Duration::from_secs(5));
-    assert_eq!(breaker.state_at(base), CircuitState::Open);
-    assert_eq!(
-        breaker.state_at(base + Duration::from_secs(6)),
-        CircuitState::HalfOpen
-    );
+fn a_nanos_value_before_a_clock_recorded_opening_counts_as_no_time_elapsed() {
+    let clock = Arc::new(ManualClock::new(0));
+    let breaker = CircuitBreaker::new(config(), clock.clone()).unwrap();
+    clock.advance(Duration::from_secs(5));
+    breaker.record_failure();
+    breaker.record_failure();
+    assert_eq!(breaker.state_at_nanos(0), CircuitState::Open);
+    assert_eq!(breaker.state_at_nanos(6_000 * MS), CircuitState::HalfOpen);
 }
 
 #[test]
 fn a_huge_reset_timeout_saturates_instead_of_overflowing() {
-    let breaker = CircuitBreaker::new(
+    let breaker = build(
         CircuitBreakerConfig::default()
             .with_failure_threshold(1)
             .with_reset_timeout(Duration::MAX),
-    )
-    .unwrap();
+    );
     breaker.record_failure_at_nanos(0);
     assert_eq!(breaker.state_at_nanos(u64::MAX - 1), CircuitState::Open);
 }

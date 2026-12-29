@@ -1,6 +1,6 @@
-#![cfg(all(feature = "resilience", feature = "clock"))]
+#![cfg(feature = "resilience")]
 
-//! `CircuitBreaker::with_clock` drives the breaker from `Clock::monotonic_nanos`.
+//! The plain forms of the breaker read `Clock::monotonic_nanos`.
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -18,7 +18,7 @@ fn config() -> CircuitBreakerConfig {
 }
 
 fn make(clock: &Arc<ManualClock>) -> CircuitBreaker {
-    CircuitBreaker::with_clock(config(), clock.clone()).unwrap()
+    CircuitBreaker::new(config(), clock.clone()).unwrap()
 }
 
 #[test]
@@ -82,7 +82,7 @@ fn call_and_call_async_read_the_clock() {
 fn the_clock_form_and_the_nanos_form_agree() {
     let clock = Arc::new(ManualClock::new(0));
     let by_clock = make(&clock);
-    let by_nanos = CircuitBreaker::new(config()).unwrap();
+    let by_nanos = CircuitBreaker::new(config(), Arc::new(ManualClock::new(0))).unwrap();
     let steps: [(u64, bool); 6] = [
         (0, false),
         (10, false),
@@ -111,7 +111,7 @@ fn the_clock_form_and_the_nanos_form_agree() {
 #[test]
 fn an_invalid_config_is_rejected() {
     let clock = Arc::new(ManualClock::new(0));
-    let result = CircuitBreaker::with_clock(
+    let result = CircuitBreaker::new(
         CircuitBreakerConfig::default().with_failure_threshold(0),
         clock,
     );

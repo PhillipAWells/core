@@ -4,7 +4,7 @@
 
 `pawells_core::resilience` helps a caller survive flaky dependencies: a backoff schedule for retries, a retry runner for async operations, and a circuit breaker that stops calling a dependency that keeps failing. See [`SPEC.md`](./SPEC.md) for the contract.
 
-The module depends on **no async runtime**. It is built on `std::future::Future` and `std::time`; the retry runner takes the sleep function as an argument (pass `tokio::time::sleep`), and every time-dependent breaker method has an `*_at_nanos(u64)` form (the core path, no feature needed, builds for `wasm32-unknown-unknown`) and a native-only `*_at(Instant)` wrapper over it, so tests need no real clock. Per-attempt timeouts and overall deadlines are left to the caller's runtime (wrap the operation in its timeout), and a fallback value is the caller's handling of the returned `Err`.
+The module depends on **no async runtime**. It is built on `std::future::Future` and `std::time`; the retry runner takes the sleep function as an argument (pass `tokio::time::sleep`), and the breaker reads the time from an injected `Clock` (so `resilience` enables the `clock` feature), which also lets tests run without a real clock and the module build for `wasm32-unknown-unknown`. Per-attempt timeouts and overall deadlines are left to the caller's runtime (wrap the operation in its timeout), and a fallback value is the caller's handling of the returned `Err`.
 
 ## Usage
 
@@ -59,14 +59,18 @@ async fn fetch(url: &str) -> Result<String, RetryError<std::io::Error>> {
 A circuit breaker on its own, and composed with retry. The retry runner does not know about the breaker; guard each attempt and let the hook stop retrying once the circuit is open:
 
 ```rust
+use pawells_core::clock::Clock;
 use pawells_core::resilience::{CircuitBreaker, CircuitBreakerConfig, CircuitError, Retry, RetryPolicy};
 use std::{sync::Arc, time::Duration};
 
-async fn fetch_guarded() -> Result<bool, pawells_core::resilience::ResilienceError> {
+async fn fetch_guarded(
+    clock: Arc<dyn Clock + Send + Sync>,
+) -> Result<bool, pawells_core::resilience::ResilienceError> {
     let breaker = Arc::new(CircuitBreaker::new(
         CircuitBreakerConfig::default()
             .with_failure_threshold(3)
             .with_reset_timeout(Duration::from_secs(10)),
+        clock,
     )?);
 
     let result = Retry::new(RetryPolicy::default())
@@ -85,30 +89,16 @@ async fn fetch_guarded() -> Result<bool, pawells_core::resilience::ResilienceErr
 
 `call` and `call_async` attribute each outcome to the circuit period the call was admitted in: an outcome from a call admitted before the last state transition is ignored. A panic inside the operation counts as a failure and then continues to unwind; dropping a `call_async` future between polls records nothing. By default one half-open probe runs at a time; `CircuitBreakerConfig::with_max_half_open_probes(Some(n))` changes the cap and `None` removes it; a call over the cap gets `CircuitError::Open`. `record_success` and `record_failure` called directly apply to whatever state the circuit is in when they arrive.
 
-Deterministic breaker tests pass the time explicitly as monotonic nanoseconds:
+The breaker takes its time from the `Clock` passed to `CircuitBreaker::new`. For real time on a native target pass `Arc::new(SystemClock)`; on `wasm32` implement `Clock` over the host's monotonic timer. A `ManualClock` makes breaker tests deterministic:
 
 ```rust
-use pawells_core::resilience::{CircuitBreaker, CircuitBreakerConfig, CircuitState};
-
-let breaker = CircuitBreaker::new(CircuitBreakerConfig::default().with_failure_threshold(1))?;
-let start = 1_000_000_000_u64;
-breaker.record_failure_at_nanos(start);
-assert_eq!(breaker.state_at_nanos(start), CircuitState::Open);
-assert_eq!(breaker.state_at_nanos(start + 30_000_000_000), CircuitState::HalfOpen);
-# Ok::<(), pawells_core::resilience::ResilienceError>(())
-```
-
-The `*_at_nanos` forms need no feature and build on every target, including `wasm32-unknown-unknown`. The `*_at(Instant)` forms are native-only wrappers over them (the first `Instant` a breaker sees is nanosecond zero of its `Instant` timeline) and are not compiled on `wasm32`. With the `clock` feature, `CircuitBreaker::with_clock(config, Arc<dyn Clock + Send + Sync>)` makes the plain methods (`state`, `allows_request`, `record_*`, `call`, `call_async`) read `Clock::monotonic_nanos`, which is the way to use them on `wasm32`:
-
-```rust
-# #[cfg(feature = "clock")] {
 use pawells_core::clock::ManualClock;
 use pawells_core::resilience::{CircuitBreaker, CircuitBreakerConfig, CircuitState};
 use std::sync::Arc;
 use std::time::Duration;
 
 let clock = Arc::new(ManualClock::new(0));
-let breaker = CircuitBreaker::with_clock(
+let breaker = CircuitBreaker::new(
     CircuitBreakerConfig::default().with_failure_threshold(1),
     clock.clone(),
 )?;
@@ -116,11 +106,10 @@ breaker.record_failure();
 assert_eq!(breaker.state(), CircuitState::Open);
 clock.advance(Duration::from_secs(30));
 assert_eq!(breaker.state(), CircuitState::HalfOpen);
-# }
 # Ok::<(), pawells_core::resilience::ResilienceError>(())
 ```
 
-Use one time source per breaker. On `wasm32` `CircuitBreaker::new` returns `ResilienceError::InvalidConfig` and `Default` does not exist, because there is no `Instant`. Build the breaker with `with_clock` (a real reset timeout) or with `with_external_time` and pass nanoseconds to the `*_at_nanos` forms. The plain methods of a `with_external_time` breaker have no time source on `wasm32`: they treat the reset timeout as already elapsed, so an open circuit is half-open at the next plain read and only the half-open probe limit throttles calls after a trip.
+Every time-dependent method also has an `*_at_nanos(u64)` form that takes a point on the same timeline. Use one time source per breaker.
 
 ## API
 
@@ -135,7 +124,7 @@ Use one time source per breaker. On `wasm32` `CircuitBreaker::new` returns `Resi
 | `Retry<E, S, R>` | `new(policy)`, `with_should_retry(hook)`, `with_random(source)`, `run(op, sleep)`. The hook and source are type parameters, so `Retry` is `Send` only when they are. |
 | `retry(&policy, op, sleep)` | `Retry::new(*policy).run(op, sleep)`. |
 | `Timer`, `SleepFuture` | The runtime-free sleep port: `sleep(Duration)` returns a boxed future that is not `Send`; dropping it cancels the sleep. `Retry::run` still takes a sleep function. The deterministic `pawells_core::testing::ManualTimer` (features `testing`, `resilience`, `clock`) completes sleeps when a `ManualClock` advances. |
-| `CircuitBreaker` | `new(config)`, `with_clock(config, clock)` (feature `clock`), the plain forms `state`, `allows_request`, `record_success`, `record_failure`, the `*_at_nanos(u64)` form of each, the native-only `*_at(Instant)` form of each, `call`, `call_async`, `reset`, `config`. |
+| `CircuitBreaker` | `new(config, clock)`, the plain forms `state`, `allows_request`, `record_success`, `record_failure`, the `*_at_nanos(u64)` form of each, `call`, `call_async`, `reset`, `config`. |
 | `CircuitBreakerConfig` | `failure_threshold` (5), `reset_timeout` (30 s), `success_threshold` (1), `max_half_open_probes` (`Some(1)`; `None` is unlimited); `with_*` builders, `validate()`. |
 | `CircuitState` | `Closed`, `Open`, `HalfOpen`. |
 | `RetryError<E>` | `Exhausted { attempts, last_error }`, `Stopped { attempts, last_error }`; `last_error` is also the `source()`. |
@@ -147,8 +136,7 @@ Use one time source per breaker. On `wasm32` `CircuitBreaker::new` returns `Resi
 ```bash
 cargo test -p pawells-core --features resilience   # also compiles and runs this README's Rust blocks as doctests
 cargo clippy -p pawells-core --features resilience --all-targets
-cargo test -p pawells-core --features resilience,clock   # also runs the with_clock tests and example
-cargo check --target wasm32-unknown-unknown -p pawells-core --no-default-features --features resilience,clock
+cargo check --target wasm32-unknown-unknown -p pawells-core --no-default-features --features resilience
 ```
 
 ## License

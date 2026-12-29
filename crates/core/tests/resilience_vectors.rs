@@ -2,7 +2,7 @@
 
 //! The backoff and circuit breaker cases shared with the TypeScript package, in
 //! `testdata/vectors/` at the repository root. The files are read at run time, so only running
-//! this test needs them. The breaker cases need a driven time source, so the `clock` feature.
+//! this test needs them. The breaker cases drive a `ManualClock`.
 
 use std::time::Duration;
 
@@ -65,7 +65,6 @@ fn backoff() {
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
-#[cfg(feature = "clock")]
 mod breaker {
     use std::cell::Cell;
     use std::collections::HashMap;
@@ -124,7 +123,7 @@ mod breaker {
         let probes = &config["maxHalfOpenProbes"];
         let probes = (!probes.is_null()).then(|| small(config, "maxHalfOpenProbes"));
         let clock = Arc::new(ManualClock::new(0));
-        let breaker = CircuitBreaker::with_clock(
+        let breaker = CircuitBreaker::new(
             CircuitBreakerConfig::default()
                 .with_failure_threshold(small(config, "failureThreshold"))
                 .with_reset_timeout(Duration::from_millis(integer(config, "resetTimeoutMs")))

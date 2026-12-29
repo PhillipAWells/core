@@ -2,11 +2,11 @@
 
 ## Description
 
-`pawells-core` holds small, dependency-light building blocks. Each one is a module behind a Cargo feature of the same name. No feature is on by default, so a consumer compiles only what it asks for, and the modules do not depend on one another.
+`pawells-core` holds small, dependency-light building blocks. Each one is a module behind a Cargo feature of the same name. No feature is on by default, so a consumer compiles only what it asks for, and the modules do not depend on one another, except that `resilience` enables `clock`.
 
 | Feature | Module | Purpose | Docs |
 |---|---|---|---|
-| `resilience` | `pawells_core::resilience` | Retry backoff, a runtime-free retry runner, a circuit breaker whose time can be injected as nanoseconds or a `Clock` (with `clock`) and the runtime-free `Timer` sleep port. | [README](docs/resilience/README.md), [SPEC](docs/resilience/SPEC.md) |
+| `resilience` | `pawells_core::resilience` | Retry backoff, a runtime-free retry runner, a circuit breaker that reads an injected `Clock` and the runtime-free `Timer` sleep port. | [README](docs/resilience/README.md), [SPEC](docs/resilience/SPEC.md) |
 | `secrets` | `pawells_core::secrets` | Secret and sensitive-content detection, store gating and redaction. | [README](docs/secrets/README.md), [SPEC](docs/secrets/SPEC.md) |
 | `uri` | `pawells_core::uri` | Transport-security URI policy: HTTPS/WSS enforcement, plaintext rules and private-host blocking. | [README](docs/uri/README.md), [SPEC](docs/uri/SPEC.md) |
 | `clock` | `pawells_core::clock` | Injected time: `Clock`, its `Send + Sync` form `SharedClock`, the native `SystemClock`, the deterministic `ManualClock` and `format_iso8601_millis` (Unix milliseconds to an ISO-8601 UTC string). | [README](docs/clock/README.md), [SPEC](docs/clock/SPEC.md) |

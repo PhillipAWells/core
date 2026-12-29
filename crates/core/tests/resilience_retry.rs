@@ -6,6 +6,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use pawells_core::clock::ManualClock;
 use pawells_core::resilience::{
     Backoff, BackoffStrategy, CircuitBreaker, CircuitBreakerConfig, CircuitError, CircuitState,
     ResilienceError, Retry, RetryError, RetryPolicy, retry,
@@ -463,8 +464,11 @@ async fn waits_on_the_runtime_clock_when_given_tokio_sleep() {
 
 #[tokio::test(start_paused = true)]
 async fn composes_with_a_circuit_breaker() {
-    let breaker =
-        CircuitBreaker::new(CircuitBreakerConfig::default().with_failure_threshold(2)).unwrap();
+    let breaker = CircuitBreaker::new(
+        CircuitBreakerConfig::default().with_failure_threshold(2),
+        Arc::new(ManualClock::new(0)),
+    )
+    .unwrap();
     let calls = Cell::new(0_u32);
     let result = Retry::new(policy(5))
         .with_should_retry(|error: &CircuitError<&str>, _| !matches!(error, CircuitError::Open))

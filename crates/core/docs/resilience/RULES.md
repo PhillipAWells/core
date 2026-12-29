@@ -14,8 +14,8 @@ Tests: unit tests in `breaker.rs` (epoch API) and `tests/resilience_*.rs`.
 
 ## Circuit breaker
 
-- The `*_at_nanos` forms are the single code path for time. Keep the `*_at(Instant)` forms as logic-free wrappers.
-- Name `Instant` only in `cfg(not(target_arch = "wasm32"))` code. On wasm32 `new` returns `InvalidConfig` and `Default` does not exist.
+- The `*_at_nanos` forms are the single code path for time; the plain forms pass them `Clock::monotonic_nanos`.
+- Take time only from the injected `Clock`. Do not name `std::time::Instant` or add target-specific code.
 - When no time is available, treat the reset timeout as elapsed.
 - Use `saturating_sub` for elapsed time. Test with `ManualClock` or explicit nanoseconds, never sleeps.
 - Reading the state performs the open-to-half-open transition; every `record_*` refreshes first. Ignore failures recorded while open.

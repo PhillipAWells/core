@@ -4,36 +4,50 @@ use std::cell::Cell;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;
 use std::thread;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use futures_util::FutureExt as _;
+use pawells_core::clock::ManualClock;
 use pawells_core::resilience::{
     CircuitBreaker, CircuitBreakerConfig, CircuitError, CircuitState, ResilienceError,
 };
 
+const MS: u64 = 1_000_000;
+
+/// A breaker on a clock of its own, which the test can advance.
+fn clocked(config: CircuitBreakerConfig) -> (CircuitBreaker, Arc<ManualClock>) {
+    let clock = Arc::new(ManualClock::new(0));
+    let breaker = CircuitBreaker::new(config, clock.clone()).unwrap();
+    (breaker, clock)
+}
+
+/// A breaker whose clock stays at zero.
+fn build(config: CircuitBreakerConfig) -> CircuitBreaker {
+    clocked(config).0
+}
+
 fn make() -> CircuitBreaker {
-    CircuitBreaker::new(
+    build(
         CircuitBreakerConfig::default()
             .with_failure_threshold(3)
             .with_reset_timeout(Duration::from_millis(1000))
             .with_success_threshold(2),
     )
-    .unwrap()
 }
 
-fn at(base: Instant, millis: u64) -> Instant {
-    base + Duration::from_millis(millis)
+fn at(base: u64, millis: u64) -> u64 {
+    base + millis * MS
 }
 
-fn trip(breaker: &CircuitBreaker, now: Instant) {
+fn trip(breaker: &CircuitBreaker, now: u64) {
     for _ in 0..3 {
-        breaker.record_failure_at(now);
+        breaker.record_failure_at_nanos(now);
     }
 }
 
 #[test]
 fn starts_closed_with_defaults() {
-    let breaker = CircuitBreaker::default();
+    let breaker = build(CircuitBreakerConfig::default());
     assert_eq!(breaker.state(), CircuitState::Closed);
     assert!(breaker.allows_request());
     assert_eq!(*breaker.config(), CircuitBreakerConfig::default());
@@ -42,143 +56,142 @@ fn starts_closed_with_defaults() {
 #[test]
 fn opens_after_the_failure_threshold() {
     let breaker = make();
-    let t0 = Instant::now();
-    breaker.record_failure_at(t0);
-    breaker.record_failure_at(t0);
-    assert_eq!(breaker.state_at(t0), CircuitState::Closed);
-    breaker.record_failure_at(t0);
-    assert_eq!(breaker.state_at(t0), CircuitState::Open);
-    assert!(!breaker.allows_request_at(t0));
+    let t0 = 0;
+    breaker.record_failure_at_nanos(t0);
+    breaker.record_failure_at_nanos(t0);
+    assert_eq!(breaker.state_at_nanos(t0), CircuitState::Closed);
+    breaker.record_failure_at_nanos(t0);
+    assert_eq!(breaker.state_at_nanos(t0), CircuitState::Open);
+    assert!(!breaker.allows_request_at_nanos(t0));
 }
 
 #[test]
 fn a_success_resets_the_failure_count_while_closed() {
     let breaker = make();
-    let t0 = Instant::now();
-    breaker.record_failure_at(t0);
-    breaker.record_failure_at(t0);
-    breaker.record_success_at(t0);
-    breaker.record_failure_at(t0);
-    breaker.record_failure_at(t0);
-    assert_eq!(breaker.state_at(t0), CircuitState::Closed);
+    let t0 = 0;
+    breaker.record_failure_at_nanos(t0);
+    breaker.record_failure_at_nanos(t0);
+    breaker.record_success_at_nanos(t0);
+    breaker.record_failure_at_nanos(t0);
+    breaker.record_failure_at_nanos(t0);
+    assert_eq!(breaker.state_at_nanos(t0), CircuitState::Closed);
 }
 
 #[test]
 fn half_opens_after_the_reset_timeout() {
     let breaker = make();
-    let t0 = Instant::now();
+    let t0 = 0;
     trip(&breaker, t0);
-    assert_eq!(breaker.state_at(at(t0, 999)), CircuitState::Open);
-    assert_eq!(breaker.state_at(at(t0, 1000)), CircuitState::HalfOpen);
-    assert!(breaker.allows_request_at(at(t0, 1000)));
+    assert_eq!(breaker.state_at_nanos(at(t0, 999)), CircuitState::Open);
+    assert_eq!(breaker.state_at_nanos(at(t0, 1000)), CircuitState::HalfOpen);
+    assert!(breaker.allows_request_at_nanos(at(t0, 1000)));
 }
 
 #[test]
 fn closes_after_the_success_threshold_in_half_open() {
     let breaker = make();
-    let t0 = Instant::now();
+    let t0 = 0;
     trip(&breaker, t0);
     let t1 = at(t0, 1000);
-    breaker.record_success_at(t1);
-    assert_eq!(breaker.state_at(t1), CircuitState::HalfOpen);
-    breaker.record_success_at(t1);
-    assert_eq!(breaker.state_at(t1), CircuitState::Closed);
+    breaker.record_success_at_nanos(t1);
+    assert_eq!(breaker.state_at_nanos(t1), CircuitState::HalfOpen);
+    breaker.record_success_at_nanos(t1);
+    assert_eq!(breaker.state_at_nanos(t1), CircuitState::Closed);
 }
 
 #[test]
 fn a_single_success_closes_with_the_default_success_threshold() {
-    let breaker = CircuitBreaker::new(
+    let breaker = build(
         CircuitBreakerConfig::default()
             .with_failure_threshold(1)
             .with_reset_timeout(Duration::from_millis(10)),
-    )
-    .unwrap();
-    let t0 = Instant::now();
-    breaker.record_failure_at(t0);
-    assert_eq!(breaker.state_at(at(t0, 10)), CircuitState::HalfOpen);
-    breaker.record_success_at(at(t0, 10));
-    assert_eq!(breaker.state_at(at(t0, 10)), CircuitState::Closed);
+    );
+    let t0 = 0;
+    breaker.record_failure_at_nanos(t0);
+    assert_eq!(breaker.state_at_nanos(at(t0, 10)), CircuitState::HalfOpen);
+    breaker.record_success_at_nanos(at(t0, 10));
+    assert_eq!(breaker.state_at_nanos(at(t0, 10)), CircuitState::Closed);
 }
 
 #[test]
 fn a_half_open_failure_reopens_and_restarts_the_timeout() {
     let breaker = make();
-    let t0 = Instant::now();
+    let t0 = 0;
     trip(&breaker, t0);
     let t1 = at(t0, 1000);
-    breaker.record_failure_at(t1);
-    assert_eq!(breaker.state_at(t1), CircuitState::Open);
-    assert_eq!(breaker.state_at(at(t1, 500)), CircuitState::Open);
-    assert_eq!(breaker.state_at(at(t1, 1000)), CircuitState::HalfOpen);
+    breaker.record_failure_at_nanos(t1);
+    assert_eq!(breaker.state_at_nanos(t1), CircuitState::Open);
+    assert_eq!(breaker.state_at_nanos(at(t1, 500)), CircuitState::Open);
+    assert_eq!(breaker.state_at_nanos(at(t1, 1000)), CircuitState::HalfOpen);
 }
 
 #[test]
 fn a_half_open_failure_discards_earlier_probe_successes() {
     let breaker = make();
-    let t0 = Instant::now();
+    let t0 = 0;
     trip(&breaker, t0);
     let t1 = at(t0, 1000);
-    breaker.record_success_at(t1);
-    breaker.record_failure_at(t1);
-    assert_eq!(breaker.state_at(t1), CircuitState::Open);
+    breaker.record_success_at_nanos(t1);
+    breaker.record_failure_at_nanos(t1);
+    assert_eq!(breaker.state_at_nanos(t1), CircuitState::Open);
     let t2 = at(t1, 1000);
-    assert_eq!(breaker.state_at(t2), CircuitState::HalfOpen);
-    breaker.record_success_at(t2);
-    assert_eq!(breaker.state_at(t2), CircuitState::HalfOpen);
+    assert_eq!(breaker.state_at_nanos(t2), CircuitState::HalfOpen);
+    breaker.record_success_at_nanos(t2);
+    assert_eq!(breaker.state_at_nanos(t2), CircuitState::HalfOpen);
 }
 
 #[test]
 fn closing_clears_the_failure_count() {
     let breaker = make();
-    let t0 = Instant::now();
+    let t0 = 0;
     trip(&breaker, t0);
     let t1 = at(t0, 1000);
-    breaker.record_success_at(t1);
-    breaker.record_success_at(t1);
-    breaker.record_failure_at(t1);
-    breaker.record_failure_at(t1);
-    assert_eq!(breaker.state_at(t1), CircuitState::Closed);
+    breaker.record_success_at_nanos(t1);
+    breaker.record_success_at_nanos(t1);
+    breaker.record_failure_at_nanos(t1);
+    breaker.record_failure_at_nanos(t1);
+    assert_eq!(breaker.state_at_nanos(t1), CircuitState::Closed);
 }
 
 #[test]
 fn failures_recorded_while_open_are_ignored() {
     let breaker = make();
-    let t0 = Instant::now();
+    let t0 = 0;
     trip(&breaker, t0);
-    breaker.record_failure_at(at(t0, 500));
-    assert_eq!(breaker.state_at(at(t0, 1000)), CircuitState::HalfOpen);
+    breaker.record_failure_at_nanos(at(t0, 500));
+    assert_eq!(breaker.state_at_nanos(at(t0, 1000)), CircuitState::HalfOpen);
 }
 
 #[test]
 fn a_clock_that_runs_backwards_does_not_panic() {
     let breaker = make();
-    let t0 = at(Instant::now(), 5000);
+    let t0 = at(0, 5000);
     trip(&breaker, t0);
-    let earlier = t0.checked_sub(Duration::from_millis(100)).unwrap_or(t0);
-    assert_eq!(breaker.state_at(earlier), CircuitState::Open);
+    let earlier = t0 - 100 * MS;
+    assert_eq!(breaker.state_at_nanos(earlier), CircuitState::Open);
 }
 
 #[test]
 fn reset_closes_the_circuit() {
     let breaker = make();
-    let t0 = Instant::now();
+    let t0 = 0;
     trip(&breaker, t0);
     breaker.reset();
-    assert_eq!(breaker.state_at(t0), CircuitState::Closed);
-    breaker.record_failure_at(t0);
-    assert_eq!(breaker.state_at(t0), CircuitState::Closed);
+    assert_eq!(breaker.state_at_nanos(t0), CircuitState::Closed);
+    breaker.record_failure_at_nanos(t0);
+    assert_eq!(breaker.state_at_nanos(t0), CircuitState::Closed);
 }
 
 #[test]
 fn reset_clears_the_failure_count() {
     let breaker = make();
-    let t0 = Instant::now();
-    breaker.record_failure_at(t0);
-    breaker.record_failure_at(t0);
+    let t0 = 0;
+    breaker.record_failure_at_nanos(t0);
+    breaker.record_failure_at_nanos(t0);
     breaker.reset();
-    breaker.record_failure_at(t0);
-    breaker.record_failure_at(t0);
-    assert_eq!(breaker.state_at(t0), CircuitState::Closed);
+    breaker.record_failure_at_nanos(t0);
+    breaker.record_failure_at_nanos(t0);
+    assert_eq!(breaker.state_at_nanos(t0), CircuitState::Closed);
 }
 
 #[test]
@@ -188,7 +201,7 @@ fn zero_thresholds_are_rejected() {
         CircuitBreakerConfig::default().with_success_threshold(0),
     ] {
         assert!(matches!(
-            CircuitBreaker::new(config),
+            CircuitBreaker::new(config, Arc::new(ManualClock::new(0))),
             Err(ResilienceError::InvalidConfig { .. })
         ));
     }
@@ -215,7 +228,7 @@ fn call_records_failures_and_passes_the_error_through() {
 #[test]
 fn call_rejects_while_open_without_running_the_operation() {
     let breaker = make();
-    trip(&breaker, Instant::now());
+    trip(&breaker, 0);
     let ran = Cell::new(false);
     let result = breaker.call(|| {
         ran.set(true);
@@ -245,7 +258,7 @@ async fn call_async_records_failures_and_passes_the_error_through() {
 #[tokio::test]
 async fn call_async_rejects_while_open_without_invoking_the_operation() {
     let breaker = make();
-    trip(&breaker, Instant::now());
+    trip(&breaker, 0);
     let invoked = Cell::new(false);
     let result = breaker
         .call_async(|| {
@@ -259,8 +272,7 @@ async fn call_async_rejects_while_open_without_invoking_the_operation() {
 
 #[test]
 fn a_dropped_call_async_future_records_nothing() {
-    let breaker =
-        CircuitBreaker::new(CircuitBreakerConfig::default().with_failure_threshold(1)).unwrap();
+    let breaker = build(CircuitBreakerConfig::default().with_failure_threshold(1));
     let pending = breaker.call_async(std::future::pending::<Result<(), &str>>);
     assert!(pending.now_or_never().is_none());
     assert_eq!(breaker.state(), CircuitState::Closed);
@@ -268,8 +280,7 @@ fn a_dropped_call_async_future_records_nothing() {
 
 #[test]
 fn dropping_a_call_async_future_that_was_never_polled_records_nothing() {
-    let breaker =
-        CircuitBreaker::new(CircuitBreakerConfig::default().with_failure_threshold(1)).unwrap();
+    let breaker = build(CircuitBreakerConfig::default().with_failure_threshold(1));
     let future = breaker.call_async(|| async { Err::<(), _>("boom") });
     drop(future);
     assert_eq!(breaker.state(), CircuitState::Closed);
@@ -280,12 +291,11 @@ fn boom() -> Result<(), &'static str> {
 }
 
 fn one_failure_breaker(reset_timeout: Duration) -> CircuitBreaker {
-    CircuitBreaker::new(
+    build(
         CircuitBreakerConfig::default()
             .with_failure_threshold(1)
             .with_reset_timeout(reset_timeout),
     )
-    .unwrap()
 }
 
 #[test]
@@ -318,15 +328,20 @@ fn a_panic_while_building_the_call_async_future_counts_as_a_failure() {
     assert_eq!(breaker.state(), CircuitState::Open);
 }
 
-/// A breaker that tripped long enough ago to be half-open now, without sleeping.
-fn half_open_breaker() -> CircuitBreaker {
-    let breaker = one_failure_breaker(Duration::from_secs(60));
-    let opened = Instant::now()
-        .checked_sub(Duration::from_secs(120))
-        .expect("the monotonic clock is past two minutes");
-    breaker.record_failure_at(opened);
+/// Trips the breaker and advances its clock past the reset timeout, so it is half-open now.
+fn half_open((breaker, clock): (CircuitBreaker, Arc<ManualClock>)) -> CircuitBreaker {
+    breaker.record_failure();
+    clock.advance(Duration::from_secs(120));
     assert_eq!(breaker.state(), CircuitState::HalfOpen);
     breaker
+}
+
+fn half_open_breaker() -> CircuitBreaker {
+    half_open(clocked(
+        CircuitBreakerConfig::default()
+            .with_failure_threshold(1)
+            .with_reset_timeout(Duration::from_secs(60)),
+    ))
 }
 
 #[test]
@@ -353,12 +368,11 @@ fn a_panicking_async_half_open_probe_reopens_the_circuit() {
 #[test]
 fn a_late_call_outcome_from_before_a_transition_is_ignored() {
     // A zero reset timeout makes the circuit half-open as soon as it opens.
-    let breaker = CircuitBreaker::new(
+    let breaker = build(
         CircuitBreakerConfig::default()
             .with_failure_threshold(2)
             .with_reset_timeout(Duration::ZERO),
-    )
-    .unwrap();
+    );
     let result = breaker.call(|| {
         breaker.record_failure();
         breaker.record_failure();
@@ -370,8 +384,7 @@ fn a_late_call_outcome_from_before_a_transition_is_ignored() {
 
 #[test]
 fn a_call_outcome_from_before_a_reset_is_ignored() {
-    let breaker =
-        CircuitBreaker::new(CircuitBreakerConfig::default().with_failure_threshold(1)).unwrap();
+    let breaker = build(CircuitBreakerConfig::default().with_failure_threshold(1));
     let result = breaker.call(|| {
         breaker.reset();
         Err::<(), _>("boom")
@@ -468,20 +481,13 @@ fn a_panic_in_a_later_poll_of_call_async_counts_as_a_failure() {
 }
 
 fn limited_probe_breaker(max: u32) -> CircuitBreaker {
-    let breaker = CircuitBreaker::new(
+    half_open(clocked(
         CircuitBreakerConfig::default()
             .with_failure_threshold(1)
             .with_reset_timeout(Duration::from_secs(60))
             .with_success_threshold(2)
             .with_max_half_open_probes(Some(max)),
-    )
-    .unwrap();
-    let opened = Instant::now()
-        .checked_sub(Duration::from_secs(120))
-        .expect("the monotonic clock is past two minutes");
-    breaker.record_failure_at(opened);
-    assert_eq!(breaker.state(), CircuitState::HalfOpen);
-    breaker
+    ))
 }
 
 #[test]
@@ -592,14 +598,11 @@ fn survives_concurrent_use_from_many_threads() {
     const THREADS: usize = 8;
     const PER_THREAD: usize = 100;
 
-    let breaker = Arc::new(
-        CircuitBreaker::new(
-            CircuitBreakerConfig::default()
-                .with_failure_threshold(u32::try_from(THREADS * PER_THREAD).unwrap()),
-        )
-        .unwrap(),
-    );
-    let now = Instant::now();
+    let breaker = Arc::new(build(
+        CircuitBreakerConfig::default()
+            .with_failure_threshold(u32::try_from(THREADS * PER_THREAD).unwrap()),
+    ));
+    let now = 0;
 
     let handles: Vec<_> = (0..THREADS)
         .map(|_| {
@@ -608,10 +611,10 @@ fn survives_concurrent_use_from_many_threads() {
                 let mut rejected = 0_usize;
                 for _ in 0..PER_THREAD {
                     // Closed until the very last failure lands.
-                    if !breaker.allows_request_at(now) {
+                    if !breaker.allows_request_at_nanos(now) {
                         rejected += 1;
                     }
-                    breaker.record_failure_at(now);
+                    breaker.record_failure_at_nanos(now);
                 }
                 rejected
             })
@@ -622,14 +625,14 @@ fn survives_concurrent_use_from_many_threads() {
     // Exactly `THREADS * PER_THREAD` failures were counted: no update was lost, and the
     // circuit opened only on the very last one, so no thread ever saw it open.
     assert_eq!(rejected, 0);
-    assert_eq!(breaker.state_at(now), CircuitState::Open);
+    assert_eq!(breaker.state_at_nanos(now), CircuitState::Open);
     breaker.reset();
-    assert_eq!(breaker.state_at(now), CircuitState::Closed);
+    assert_eq!(breaker.state_at_nanos(now), CircuitState::Closed);
 }
 
 #[test]
 fn concurrent_calls_through_the_breaker() {
-    let breaker = Arc::new(CircuitBreaker::default());
+    let breaker = Arc::new(build(CircuitBreakerConfig::default()));
     let handles: Vec<_> = (0..8)
         .map(|worker| {
             let breaker = Arc::clone(&breaker);
@@ -680,21 +683,13 @@ fn concurrent_half_open_probes_close_the_circuit_exactly_once() {
     use std::sync::Barrier;
 
     const THREADS: usize = 8;
-    let breaker = Arc::new(
-        CircuitBreaker::new(
-            CircuitBreakerConfig::default()
-                .with_failure_threshold(1)
-                .with_reset_timeout(Duration::from_secs(60))
-                .with_success_threshold(3)
-                .with_max_half_open_probes(None),
-        )
-        .unwrap(),
-    );
-    let opened = Instant::now()
-        .checked_sub(Duration::from_secs(120))
-        .expect("the monotonic clock is past two minutes");
-    breaker.record_failure_at(opened);
-    assert_eq!(breaker.state(), CircuitState::HalfOpen);
+    let breaker = Arc::new(half_open(clocked(
+        CircuitBreakerConfig::default()
+            .with_failure_threshold(1)
+            .with_reset_timeout(Duration::from_secs(60))
+            .with_success_threshold(3)
+            .with_max_half_open_probes(None),
+    )));
     let barrier = Arc::new(Barrier::new(THREADS));
 
     let handles: Vec<_> = (0..THREADS)

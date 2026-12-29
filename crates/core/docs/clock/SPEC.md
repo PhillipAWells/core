@@ -33,4 +33,4 @@ pub fn format_iso8601_millis(unix_millis: i64) -> String;    // in src/clock/iso
 
 ## Out of scope
 
-`CircuitBreaker::with_clock` lives in the `resilience` module (features `resilience` and `clock`); see `docs/resilience/SPEC.md`.
+`CircuitBreaker` in the `resilience` module (which enables `clock`) reads its time from a `Clock`; see `docs/resilience/SPEC.md`.
