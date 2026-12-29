@@ -13,8 +13,8 @@ Foundational Rust crates and npm packages.
 
 | Package | Path | Description |
 | --- | --- | --- |
-| `pawells-core` | [`crates/core`](crates/core/README.md) | Rust crate. Each module is behind a Cargo feature; none is on by default. |
-| `pawells-core-native` | [`crates/core-native`](crates/core-native/README.md) | Rust crate. Operating-system adapters for `pawells-core`, each behind a Cargo feature. |
+| `pawells-core` | [`crates/core`](crates/core/README.md) | Rust crate that also runs on `wasm32-unknown-unknown`: codecs (HTTP/1.1, BSON), ids, secrets, resilience and more. Each module is behind a Cargo feature; none is on by default. |
+| `pawells-core-native` | [`crates/core-native`](crates/core-native/README.md) | Rust crate. Operating-system adapters for `pawells-core` (clock, entropy, TLS, HTTP client, files), each behind a Cargo feature. |
 | `@pawells/core` | [`packages/core`](packages/core/README.md) | npm package. General-purpose TypeScript utilities (ESM, Node 22 or later). |
 
 All packages in this repository share one version. There is no stable release yet; only dev builds are planned for now.
@@ -36,10 +36,17 @@ The crates are not published to crates.io. Add them as a Git dependency, pinned 
 ```toml
 [dependencies]
 pawells-core = { git = "https://github.com/PhillipAWells/core", tag = "v4.0.0-dev.2", features = ["secrets", "uri"] }
-pawells-core-native = { git = "https://github.com/PhillipAWells/core", tag = "v4.0.0-dev.2", features = ["clock"] }
+pawells-core-native = { git = "https://github.com/PhillipAWells/core", tag = "v4.0.0-dev.2", features = ["http-client", "tls"] }
 ```
 
 `v4.0.0-dev.2` is the next dev build and is not tagged yet.
+
+Always use the same tag for both crates. With different tags Cargo builds two copies of `pawells-core`, and their traits (such as `Clock` and `Entropy`) do not match.
+
+## Upgrading
+
+- npm: [Upgrading from @pawells/typescript-common (3.x)](packages/core/README.md#upgrading-from-pawellstypescript-common-3x).
+- Rust: [Upgrading from pawells-common](crates/core/README.md#upgrading-from-pawells-common).
 
 ## Usage
 
