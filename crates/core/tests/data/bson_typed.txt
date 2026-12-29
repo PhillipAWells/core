@@ -1,0 +1,56 @@
+# name | case | hex bytes. Canonical BSON for the typed (serde) layer, hand-derived from SPEC.md.
+# Every line is a document that decodes and re-encodes to the same bytes under default limits.
+# "case" is the Rust value the typed layer maps to the bytes; the tree it denotes is stored in
+# tests/bson_typed_golden.rs. Struct names are placeholders; only the field values matter.
+# Layout: document = int32 length, elements, 0x00; element = type byte, key, 0x00, value.
+#
+# struct_scalars: S { s: "hi", n: 7i32, flag: true, f: 1.5f64 } -> {f: 1.5, flag: true, n: 7, s: "hi"}
+# struct_field_order: S { z: 1, a: 2 } declared z first -> {a: 2, z: 1} (sorted by key bytes)
+# option_none: S { a: None::<i32> } -> {a: null}
+# option_some: S { a: Some(5) } -> {a: 5}
+# skip_none: S { a: None, b: 1 } with skip_serializing_if on a -> {b: 1}
+# unit_variant: S { k: E::A } -> {k: "A"}
+# newtype_variant: S { k: E::N(3) } -> {k: {N: 3}}
+# tuple_variant: S { k: E::T(1, 2) } -> {k: {T: [1, 2]}}
+# struct_variant: S { k: E::S { x: 1 } } -> {k: {S: {x: 1}}}
+# tuple_field: S { t: (1, "a") } -> {t: [1, "a"]}
+# vec_u8_is_array: S { v: vec![1u8, 2] } without bytes helper -> {v: [1, 2]} (Array of Int)
+# bytes_with_is_binary: S { v: vec![1u8, 2] } with pawells_core::bson::bytes -> {v: binary 0x01 0x02}
+# datetime: S { d: DateTime::from_millis(1700000000000) } -> {d: datetime}; same bytes as the datetime line of vectors.txt
+# int_small_is_int32: S { a: 1i64 } -> {a: 1} written as int32
+# int_above_i32_is_int64: S { a: 4294967296i64 } -> {a: 4294967296} written as int64
+# u64_i64_max: S { a: i64::MAX as u64 } -> {a: i64::MAX} written as int64
+# btreemap: S { m: BTreeMap {"x": 1, "y": 2} } -> {m: {x: 1, y: 2}}
+# hashmap_same_bytes_as_btreemap: S { m: HashMap {"y": 2, "x": 1} } -> same bytes as btreemap
+# nested_struct: S { outer: Inner { inner: true } } -> {outer: {inner: true}}
+# char: S { c: 'é' } -> {c: "é"}
+# unit_struct_is_null: S { u: Unit } -> {u: null}
+# newtype_struct_transparent: S { w: W(9) } -> {w: 9}
+# flatten_merged_sorted: S { z: 1, #[serde(flatten)] rest: R { a: 2 } } -> {a: 2, z: 1}
+# embedded_bsonvalue: S { v: BsonValue::Array([Null, Bool(true)]) } -> {v: [null, true]}
+# borrowed_str_and_bytes: S<'a> { s: &'a str "hi", b: &'a [u8] [1, 2] via pawells_core::bson::bytes, c: Cow<'a, str> "x" } -> {b: binary 0x01 0x02, c: "x", s: "hi"}
+struct_scalars | S { s: "hi", n: 7, flag: true, f: 1.5 } | 28000000016600000000000000f83f08666c61670001106e00070000000273000300000068690000
+struct_field_order | S { z: 1, a: 2 } | 1300000010610002000000107a000100000000
+option_none | S { a: None } | 080000000a610000
+option_some | S { a: Some(5) } | 0c0000001061000500000000
+skip_none | S { b: 1 } | 0c0000001062000100000000
+unit_variant | S { k: E::A } | 0e000000026b0002000000410000
+newtype_variant | S { k: E::N(3) } | 14000000036b000c000000104e00030000000000
+tuple_variant | S { k: E::T(1, 2) } | 23000000036b001b000000045400130000001030000100000010310002000000000000
+struct_variant | S { k: E::S { x: 1 } } | 1c000000036b00140000000353000c00000010780001000000000000
+tuple_field | S { t: (1, "a") } | 1d00000004740015000000103000010000000231000200000061000000
+vec_u8_is_array | S { v: [1, 2] } | 1b0000000476001300000010300001000000103100020000000000
+bytes_with_is_binary | S { v: bytes [1, 2] } | 0f0000000576000200000000010200
+datetime | S { d: DateTime(1700000000000) } | 100000000964000068e5cf8b01000000
+int_small_is_int32 | S { a: 1 } | 0c0000001061000100000000
+int_above_i32_is_int64 | S { a: 4294967296 } | 10000000126100000000000100000000
+u64_i64_max | S { a: i64::MAX as u64 } | 10000000126100ffffffffffffff7f00
+btreemap | S { m: BTreeMap { x: 1, y: 2 } } | 1b000000036d001300000010780001000000107900020000000000
+hashmap_same_bytes_as_btreemap | S { m: HashMap { y: 2, x: 1 } } | 1b000000036d001300000010780001000000107900020000000000
+nested_struct | S { outer: Inner { inner: true } } | 19000000036f75746572000d00000008696e6e657200010000
+char | S { c: 'é' } | 0f00000002630003000000c3a90000
+unit_struct_is_null | S { u: Unit } | 080000000a750000
+newtype_struct_transparent | S { w: W(9) } | 0c0000001077000900000000
+flatten_merged_sorted | S { z: 1, flatten R { a: 2 } } | 1300000010610002000000107a000100000000
+embedded_bsonvalue | S { v: Array [Null, true] } | 140000000476000c0000000a3000083100010000
+borrowed_str_and_bytes | S { s: "hi", b: bytes [1, 2], c: "x" } | 22000000056200020000000001020263000200000078000273000300000068690000
