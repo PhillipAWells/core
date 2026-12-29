@@ -34,7 +34,24 @@ npm install @pawells/core@dev
 yarn add @pawells/core@dev
 ```
 
-## Upgrading from 3.x
+## Upgrading from @pawells/typescript-common (3.x)
+
+`@pawells/core` is the new name of `@pawells/typescript-common`. Replace the dependency:
+
+```bash
+npm uninstall @pawells/typescript-common
+npm install @pawells/core@dev
+# or
+yarn remove @pawells/typescript-common
+yarn add @pawells/core@dev
+```
+
+Then replace the specifier in every import. There are no deep import paths, so only the package name changes:
+
+```diff
+-import { LRUCache } from '@pawells/typescript-common';
++import { LRUCache } from '@pawells/core';
+```
 
 Every 3.1.1 export is still there, and there are many new ones. These behaviours changed.
 
