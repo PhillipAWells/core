@@ -3,6 +3,7 @@
 Foundational Rust crates and npm packages.
 
 [![Dev checks](https://github.com/PhillipAWells/foundation/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/PhillipAWells/foundation/actions/workflows/ci.yml?query=branch%3Adev)
+[![Release](https://github.com/PhillipAWells/foundation/actions/workflows/release.yml/badge.svg?event=push)](https://github.com/PhillipAWells/foundation/actions/workflows/release.yml)
 [![GitHub release](https://img.shields.io/github/v/release/PhillipAWells/foundation)](https://github.com/PhillipAWells/foundation/releases/latest)
 [![npm](https://img.shields.io/npm/v/%40pawells%2Ftypescript-common)](https://www.npmjs.com/package/@pawells/typescript-common)
 [![License](https://img.shields.io/github/license/PhillipAWells/foundation)](LICENSE)
@@ -64,6 +65,15 @@ Enable the hooks once per clone:
 ```sh
 git config core.hooksPath .githooks
 ```
+
+## Releases
+
+Pushing a version tag runs the [release workflow](.github/workflows/release.yml), which checks the project, publishes the npm package and creates the GitHub release:
+
+- `vX.Y.Z` on `main`: a release.
+- `vX.Y.Z-dev.N` on `dev`: a dev release, published under the npm `dev` dist-tag (`previous-dev` when a newer dev release exists).
+
+The crate is not published; the tag is what Git dependencies pin. [docs/CONVENTIONS.md](docs/CONVENTIONS.md#releasing) has the procedure, including the version bump and the checks to do before tagging.
 
 ## License
 

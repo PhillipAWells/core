@@ -15,9 +15,24 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 cr=$(printf '\r')
 
-# 1. Required files.
+only=${BASELINE_CHECK_ONLY:-}
+case "$only" in
+  '' | node) ;;
+  *) fail "unsupported BASELINE_CHECK_ONLY: $only" ;;
+esac
+
+# 1. Required files, without the placeholders of their seeds.
 for f in README.md AGENTS.md CHANGELOG.md LICENSE; do
   [ -f "$f" ] || fail "missing required file: $f"
+done
+
+for f in README.md AGENTS.md; do
+  [ -f "$f" ] || continue
+  tr -d '\r' <"$f" |
+    grep -E '^TODO: (description|installation steps|usage|one-line description)\.' >"$tmp/todo" || true
+  while IFS= read -r line; do
+    fail "unfilled placeholder: $f: $line"
+  done <"$tmp/todo"
 done
 
 # 2. Lock verification. The hash is the Git blob ID of the content without CR.
@@ -186,7 +201,11 @@ if [ "$checked" -gt 0 ]; then
   # -U keeps the CR on Windows. grep exits non-zero when nothing matches.
   LC_ALL=C xargs -0 grep -IlU -e "$cr\$" <"$tmp/all" >"$tmp/crlf" || true
   while IFS= read -r f; do
-    fail "CRLF line endings: ${f#./}"
+    hint=
+    case "$f" in
+      */yarn.lock) hint=' (Yarn on Windows writes a new lockfile with CRLF; convert it to LF once)' ;;
+    esac
+    fail "CRLF line endings: ${f#./}$hint"
   done <"$tmp/crlf"
 
   if [ -s "$tmp/other" ]; then
@@ -209,7 +228,9 @@ fi
 [ "$status" -eq 0 ] || exit 1
 printf 'OK: %s files checked, %s shell scripts parsed\n' "$checked" "$shells"
 
-for type in node rust project; do
+types='node rust project'
+[ -z "$only" ] || types=$only
+for type in $types; do
   if [ -f "scripts/check.$type.sh" ]; then
     sh "scripts/check.$type.sh"
   fi

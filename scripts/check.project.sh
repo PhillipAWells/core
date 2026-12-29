@@ -5,26 +5,6 @@ set -eu
 
 cd "$(dirname "$0")/.."
 
-# All packages share one version: every packages/*/package.json matches the Cargo workspace version.
-node -e '
-const fs = require("node:fs");
-const read = (path) => fs.readFileSync(path, "utf8");
-const [, version] = read("Cargo.toml").match(/^\[workspace\.package\]\r?\n(?:(?!\[).*\r?\n)*?version = "([^"]+)"/m) ?? [];
-if (!version) {
-  console.error("FAIL: Cargo.toml: no [workspace.package] version");
-  process.exit(1);
-}
-for (const dir of fs.readdirSync("packages")) {
-  const path = `packages/${dir}/package.json`;
-  if (!fs.existsSync(path)) continue;
-  const found = JSON.parse(read(path)).version;
-  if (found !== version) {
-    console.error(`FAIL: ${path}: version ${found} differs from Cargo.toml ${version}`);
-    process.exitCode = 1;
-  }
-}
-'
-
 # Each feature set must build and pass on its own.
 for features in resilience secrets uri clock digest encoding ids testing version sync scratch \
   digest,encoding testing,clock resilience,clock testing,resilience,clock; do
