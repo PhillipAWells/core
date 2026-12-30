@@ -8,14 +8,14 @@
 
 ## Usage
 
-Add it as a Git dependency, pinned to a release tag:
+Add the crate from the `pawells` registry:
 
 ```toml
 [dependencies]
-pawells-core = { git = "https://github.com/PhillipAWells/core", tag = "v4.0.0-dev.2", features = ["secrets"] }
+pawells-core = { version = "4.0.0-dev.2", registry = "pawells", features = ["secrets"] }
 ```
 
-`v4.0.0-dev.2` is the next dev build and is not tagged yet.
+`pawells` is the registry set up as in the [crate README](../../README.md#usage). `4.0.0-dev.2` is the next dev build and is not published yet.
 
 ```rust
 use pawells_core::secrets::{StorePolicy, is_safe_to_store, redact_object, redact_string, scan};

@@ -22,14 +22,22 @@
 
 ## Usage
 
-The crate is not published to crates.io. Add it as a Git dependency, pinned to a release tag, and name the features you need:
+The crate is published to a public Cargo registry, not to crates.io. Add the registry to your project; it needs no token:
+
+```toml
+# .cargo/config.toml
+[registries.pawells]
+index = "sparse+https://cargo-registry.pragma-once.net/"
+```
+
+Then add the crate and name the features you need:
 
 ```toml
 [dependencies]
-pawells-core = { git = "https://github.com/PhillipAWells/core", tag = "v4.0.0-dev.2", features = ["secrets", "uri"] }
+pawells-core = { version = "4.0.0-dev.2", registry = "pawells", features = ["secrets", "uri"] }
 ```
 
-`v4.0.0-dev.2` is the next dev build and is not tagged yet.
+`4.0.0-dev.2` is the next dev build and is not published yet.
 
 ```rust,ignore
 use pawells_core::secrets::redact_string;
@@ -68,7 +76,7 @@ Each module's README holds its usage examples; `version` is documented in `SPEC.
 | `CircuitBreaker::new(config)`, `with_clock`, `with_external_time`, `Default` | `CircuitBreaker::new(config, clock)`; pass `Arc::new(SystemClock)` for real time |
 | `CircuitBreaker::*_at(Instant)` | The plain forms with an injected `Clock`, or the `*_at_nanos` forms |
 
-Depend on both crates with the same Git tag, or Cargo builds two copies of `pawells-core` whose traits do not match.
+Depend on both crates at the same version: `pawells-core-native` requires exactly its own version of `pawells-core`.
 
 ## Development
 

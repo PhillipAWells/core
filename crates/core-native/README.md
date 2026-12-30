@@ -17,15 +17,23 @@ See [SPEC.md](SPEC.md) for the contracts.
 
 ## Usage
 
-The crate is not published to crates.io. Add it as a Git dependency, with the same tag as `pawells-core`, or Cargo builds two copies of `pawells-core` whose traits do not match:
+The crate is published to a public Cargo registry, not to crates.io. Add the registry to your project; it needs no token:
+
+```toml
+# .cargo/config.toml
+[registries.pawells]
+index = "sparse+https://cargo-registry.pragma-once.net/"
+```
+
+Then add both crates at the same version, because `pawells-core-native` requires exactly its own version of `pawells-core`:
 
 ```toml
 [dependencies]
-pawells-core = { git = "https://github.com/PhillipAWells/core", tag = "v4.0.0-dev.2", features = ["resilience"] }
-pawells-core-native = { git = "https://github.com/PhillipAWells/core", tag = "v4.0.0-dev.2", features = ["clock"] }
+pawells-core = { version = "4.0.0-dev.2", registry = "pawells", features = ["resilience"] }
+pawells-core-native = { version = "4.0.0-dev.2", registry = "pawells", features = ["clock"] }
 ```
 
-`v4.0.0-dev.2` is the next dev build and is not tagged yet.
+`4.0.0-dev.2` is the next dev build and is not published yet.
 
 ```rust
 # #[cfg(not(feature = "clock"))]

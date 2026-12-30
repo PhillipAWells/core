@@ -8,11 +8,12 @@ version = "4.0.0"
 edition = "2024"
 license = "MIT"
 rust-version = "1.99"
-publish = false
+publish = ["pawells"]
 repository = "https://github.com/PhillipAWells/core"
 
 [workspace.dependencies]
-pawells-core = { path = "crates/core" }
+# Members require each other at exactly the workspace version: change both together.
+pawells-core = { path = "crates/core", version = "=4.0.0", registry = "pawells" }
 # Without default features; a feature that needs more asks for it.
 getrandom = { version = "0.4", default-features = false }
 httparse = "1.10"

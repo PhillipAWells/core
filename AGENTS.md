@@ -40,7 +40,8 @@ Foundational Rust crates and npm packages. The Rust crates `pawells-core` (`crat
 - This repository is public. Never add private information, private repository names, email addresses or machine-specific paths.
 - Check: `sh scripts/check.sh` (project checks in `scripts/check.project.sh`)
 - Hook setup, once per clone, run by the user: `git config core.hooksPath .githooks`
-- All packages share one version: `[workspace.package] version` in `Cargo.toml` and `version` in each `packages/*/package.json`. Change them together.
+- All packages share one version: `[workspace.package] version` and the `=X.Y.Z` requirements between members in `[workspace.dependencies]` of `Cargo.toml`, and `version` in each `packages/*/package.json`. Change them together.
+- The crates go to the `pawells` registry (`.cargo/config.toml`), which builds them from a release tag. A published version is permanent, its metadata and README included.
 - `rust-toolchain.toml` declares the Rust components and extra targets that the checks need.
 - Node tasks run through Nx from the root: `yarn lint`, `yarn test`, `yarn build`, `yarn format:check`.
 - `testdata/vectors/*.json` is shared by both packages. After changing a file there, run the Rust and the TypeScript tests.
@@ -48,6 +49,7 @@ Foundational Rust crates and npm packages. The Rust crates `pawells-core` (`crat
 ## Crate rules
 
 - `pawells-core` depends on no other crate in this repository. `pawells-core-native` depends on it by path; never the reverse, dev-dependencies included.
+- A crate that is published has `publish = ["pawells"]` (inherited from the workspace) and must be listed in `sources.json` of `PhillipAWells/cargo-registry`; any other member sets `publish = false`. Each published crate keeps its own `LICENSE`, and nothing its build needs lies outside its directory.
 - `pawells-core` holds only code that runs on `wasm32-unknown-unknown`, codecs included, with no target-specific code. Anything that needs the operating system goes in `pawells-core-native`.
 - `crates/core/clippy.toml` denies platform calls, and `scripts/check.project.sh` builds and lints core for wasm32. Allow them only in test code.
 - Each module sits behind a Cargo feature of its name; there are no default features and every feature builds alone.
