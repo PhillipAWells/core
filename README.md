@@ -31,17 +31,25 @@ npm install @pawells/core@dev
 
 ### Rust crates
 
-The crates are not published to crates.io. Add them as a Git dependency, pinned to the same release tag, and name the features you need:
+The crates are published to a public Cargo registry, not to crates.io. Add the registry to your project; it needs no token, in CI either:
+
+```toml
+# .cargo/config.toml
+[registries.pawells]
+index = "sparse+https://cargo-registry.pragma-once.net/"
+```
+
+Then add the crates, name the features you need and commit `Cargo.lock`:
 
 ```toml
 [dependencies]
-pawells-core = { git = "https://github.com/PhillipAWells/core", tag = "v4.0.0-dev.2", features = ["secrets", "uri"] }
-pawells-core-native = { git = "https://github.com/PhillipAWells/core", tag = "v4.0.0-dev.2", features = ["http-client", "tls"] }
+pawells-core = { version = "4.0.0-dev.2", registry = "pawells", features = ["secrets", "uri"] }
+pawells-core-native = { version = "4.0.0-dev.2", registry = "pawells", features = ["http-client", "tls"] }
 ```
 
-`v4.0.0-dev.2` is the next dev build and is not tagged yet.
+`4.0.0-dev.2` is the next dev build and is not published yet. Cargo matches a pre-release only when the requirement names one.
 
-Always use the same tag for both crates. With different tags Cargo builds two copies of `pawells-core`, and their traits (such as `Clock` and `Entropy`) do not match.
+Always use the same version for both crates: `pawells-core-native` requires exactly its own version of `pawells-core`.
 
 ## Upgrading
 
@@ -84,7 +92,7 @@ Pushing a version tag runs the [release workflow](.github/workflows/release.yml)
 - `vX.Y.Z` on `main`: a release.
 - `vX.Y.Z-dev.N` on `dev`: a dev release, published under the npm `dev` dist-tag (`previous-dev` when a newer dev release exists).
 
-The crates are not published; the tag is what Git dependencies pin. [docs/CONVENTIONS.md](docs/CONVENTIONS.md#releasing) has the procedure, including the version bump and the checks to do before tagging.
+The workflow does not publish the crates: the [registry](https://github.com/PhillipAWells/cargo-registry) builds them from the tag after the GitHub release exists, on its next scheduled run. [docs/CONVENTIONS.md](docs/CONVENTIONS.md#releasing) has the procedure, including the version bump and the checks to do before tagging.
 
 ## License
 

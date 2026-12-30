@@ -8,14 +8,14 @@
 
 ## Usage
 
-Add it as a Git dependency, pinned to a release tag:
+Add the crate from the `pawells` registry:
 
 ```toml
 [dependencies]
-pawells-core = { git = "https://github.com/PhillipAWells/core", tag = "v4.0.0-dev.2", features = ["uri"] }
+pawells-core = { version = "4.0.0-dev.2", registry = "pawells", features = ["uri"] }
 ```
 
-`v4.0.0-dev.2` is the next dev build and is not tagged yet.
+`pawells` is the registry set up as in the [crate README](../../README.md#usage). `4.0.0-dev.2` is the next dev build and is not published yet.
 
 HTTP and WebSocket endpoints:
 
