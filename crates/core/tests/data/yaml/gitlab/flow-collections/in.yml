@@ -1,0 +1,14 @@
+stages: [build, test, deploy]
+empty_seq: []
+empty_map: {}
+only: { refs: [main, dev], variables: [$A, "$B"] }
+tags: [ linux , 'windows' ,"mac os" ]
+matrix: [{ A: 1, B: 2 }, { A: 3, B: 4 }]
+nested: [[1, 2], [3, [4, 5]], { k: [v] }]
+cache: { key: { files: [Cargo.lock], prefix: cargo }, paths: [.cargo-home/] }
+multi: [
+  one,
+  two,
+  { x: y },
+  ]
+url_in_flow: [http://example.com/a:b, a/b]

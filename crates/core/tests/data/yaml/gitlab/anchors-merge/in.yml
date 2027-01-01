@@ -1,0 +1,26 @@
+base: &base
+  image: rust:1.99.1
+  retry: 2
+  tags: [linux]
+other: &other
+  image: alpine
+  timeout: 5m
+  interval: 10
+single:
+  <<: *base
+  stage: test
+override:
+  <<: *base
+  image: debian
+list:
+  <<: [*base, *other]
+  extra: true
+list_override:
+  <<: [*other, *base]
+  retry: 3
+inline: &script
+  - echo one
+  - echo two
+alias_seq: *script
+scalar_anchor: &v 42
+scalar_alias: *v

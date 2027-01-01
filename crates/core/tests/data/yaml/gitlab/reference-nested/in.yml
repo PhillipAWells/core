@@ -1,0 +1,27 @@
+# !reference chains and references inside nested collections.
+.a:
+  script:
+    - echo a
+.b:
+  script:
+    - !reference [.a, script]
+    - echo b
+.c:
+  before_script:
+    - !reference [.b, script]
+  rules:
+    - if: $CI_COMMIT_BRANCH
+      when: never
+    - !reference [.rules, common]
+job:
+  before_script:
+    - !reference [.c, before_script]
+  script:
+    - [ !reference [.b, script], echo flow ]
+  needs:
+    - job: other
+      artifacts: true
+  variables:
+    NESTED:
+      deep:
+        deeper: !reference [.c, rules, 0, if]

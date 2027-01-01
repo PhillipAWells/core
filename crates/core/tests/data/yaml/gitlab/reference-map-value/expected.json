@@ -1,0 +1,37 @@
+[
+  {
+    ".defaults": {
+      "image": "rust:1.99.1",
+      "tags": [
+        "linux"
+      ],
+      "variables": {
+        "GIT_DEPTH": 0
+      }
+    },
+    "job": {
+      "image": {
+        "$tag": "!reference",
+        "$value": [
+          ".defaults",
+          "image"
+        ]
+      },
+      "tags": {
+        "$tag": "!reference",
+        "$value": [
+          ".defaults",
+          "tags"
+        ]
+      },
+      "variables": {
+        "$tag": "!reference",
+        "$value": [
+          ".defaults",
+          "variables"
+        ]
+      },
+      "stage": "test"
+    }
+  }
+]

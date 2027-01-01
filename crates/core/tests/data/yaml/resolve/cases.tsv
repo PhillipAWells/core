@@ -1,0 +1,242 @@
+# Core-schema scalar resolution cases. Columns (tab separated):
+#   tag ; style ; input ; expected
+# tag: "-" (untagged) or str|int|float|bool|null (the !! tag).
+# style: plain|single|double|literal|folded.
+# input escapes: \ backslash, \t tab, \n line feed, \r carriage return. Empty field = empty text.
+# expected: null | bool:true | bool:false | int:N | uint:N | float:X | str | overflow | mismatch
+# float:X is a decimal literal, or inf, -inf, nan, -0 (negative zero).
+# Lines starting with # and blank lines are ignored.
+# --- null
+-	plain	~	null
+-	plain	null	null
+-	plain	Null	null
+-	plain	NULL	null
+-	plain		null
+-	plain	nULL	str
+-	plain	nil	str
+-	plain	NIL	str
+-	plain	~~	str
+-	plain	null 	str
+-	plain	 null	str
+-	plain	Null.	str
+-	plain	NuLL	str
+# --- bool
+-	plain	true	bool:true
+-	plain	True	bool:true
+-	plain	TRUE	bool:true
+-	plain	false	bool:false
+-	plain	False	bool:false
+-	plain	FALSE	bool:false
+-	plain	tRUE	str
+-	plain	yes	str
+-	plain	no	str
+-	plain	on	str
+-	plain	off	str
+-	plain	y	str
+-	plain	n	str
+-	plain	Yes	str
+-	plain	ON	str
+-	plain	t	str
+-	plain	f	str
+-	plain	truee	str
+-	plain	true 	str
+-	plain	fAlse	str
+# --- decimal integers
+-	plain	0	int:0
+-	plain	1	int:1
+-	plain	-1	int:-1
+-	plain	+1	int:1
+-	plain	12	int:12
+-	plain	+12	int:12
+-	plain	-12	int:-12
+-	plain	-0	int:0
+-	plain	+0	int:0
+-	plain	00	int:0
+-	plain	007	int:7
+-	plain	010	int:10
+-	plain	0777	int:777
+-	plain	00000000000000000000000000000012	int:12
+-	plain	9223372036854775807	int:9223372036854775807
+-	plain	-9223372036854775808	int:-9223372036854775808
+-	plain	9223372036854775808	uint:9223372036854775808
+-	plain	+9223372036854775808	uint:9223372036854775808
+-	plain	18446744073709551615	uint:18446744073709551615
+-	plain	+18446744073709551615	uint:18446744073709551615
+# --- integer overflow
+-	plain	18446744073709551616	overflow
+-	plain	+18446744073709551616	overflow
+-	plain	-9223372036854775809	overflow
+-	plain	-18446744073709551615	overflow
+-	plain	99999999999999999999999	overflow
+-	plain	-99999999999999999999	overflow
+-	plain	184467440737095516150	overflow
+-	plain	0x10000000000000000	overflow
+-	plain	0o2000000000000000000000	overflow
+# --- octal and hexadecimal
+-	plain	0o17	int:15
+-	plain	0o0	int:0
+-	plain	0o7	int:7
+-	plain	0o777	int:511
+-	plain	0o0017	int:15
+-	plain	0o1777777777777777777777	uint:18446744073709551615
+-	plain	0x1F	int:31
+-	plain	0x1f	int:31
+-	plain	0xff	int:255
+-	plain	0xFF	int:255
+-	plain	0xDeadBeef	int:3735928559
+-	plain	0x0	int:0
+-	plain	0x7FFFFFFFFFFFFFFF	int:9223372036854775807
+-	plain	0x8000000000000000	uint:9223372036854775808
+-	plain	0xFFFFFFFFFFFFFFFF	uint:18446744073709551615
+# --- near-integers that are strings
+-	plain	0b1	str
+-	plain	0b101	str
+-	plain	1_000	str
+-	plain	0x	str
+-	plain	0o	str
+-	plain	0xG	str
+-	plain	0o8	str
+-	plain	0o9	str
+-	plain	0X1F	str
+-	plain	0O17	str
+-	plain	-0x1F	str
+-	plain	+0x1F	str
+-	plain	-0o17	str
+-	plain	1,000	str
+-	plain	+	str
+-	plain	-	str
+-	plain	.	str
+-	plain	+-1	str
+-	plain	--1	str
+-	plain	1-	str
+-	plain	12abc	str
+-	plain	0x1F.5	str
+-	plain	1 2	str
+-	plain	 1	str
+-	plain	1 	str
+-	plain	- 1	str
+-	plain	1.2.3	str
+# --- floats
+-	plain	1.5	float:1.5
+-	plain	-1.5	float:-1.5
+-	plain	+1.5	float:1.5
+-	plain	.5	float:0.5
+-	plain	-.5	float:-0.5
+-	plain	+.5	float:0.5
+-	plain	5.	float:5
+-	plain	-5.	float:-5
+-	plain	0.0	float:0
+-	plain	-0.0	float:-0
+-	plain	1.0	float:1
+-	plain	3.14159	float:3.14159
+-	plain	1e3	float:1000
+-	plain	1E3	float:1000
+-	plain	1e+3	float:1000
+-	plain	1e-3	float:0.001
+-	plain	1.5e2	float:150
+-	plain	.5e1	float:5
+-	plain	5.e1	float:50
+-	plain	1e0	float:1
+-	plain	-1e3	float:-1000
+-	plain	1e400	float:inf
+-	plain	-1e400	float:-inf
+-	plain	1e-400	float:0
+-	plain	.inf	float:inf
+-	plain	.Inf	float:inf
+-	plain	.INF	float:inf
+-	plain	+.inf	float:inf
+-	plain	+.Inf	float:inf
+-	plain	+.INF	float:inf
+-	plain	-.inf	float:-inf
+-	plain	-.Inf	float:-inf
+-	plain	-.INF	float:-inf
+-	plain	.nan	float:nan
+-	plain	.NaN	float:nan
+-	plain	.NAN	float:nan
+# --- near-floats that are strings
+-	plain	.iNf	str
+-	plain	inf	str
+-	plain	Infinity	str
+-	plain	NaN	str
+-	plain	nan	str
+-	plain	.Nan	str
+-	plain	-.nan	str
+-	plain	+.nan	str
+-	plain	.inf.	str
+-	plain	1e	str
+-	plain	1e+	str
+-	plain	e3	str
+-	plain	.e3	str
+-	plain	1.5.	str
+-	plain	1.5e3.2	str
+-	plain	1ee3	str
+-	plain	0.5f	str
+-	plain	1.5 	str
+-	plain	1.2.3.4	str
+-	plain	abc	str
+-	plain	hello world	str
+-	plain	a\tb	str
+# --- non-plain styles are always strings
+-	single	123	str
+-	single		str
+-	single	null	str
+-	double	true	str
+-	double	1.5	str
+-	double	~	str
+-	literal	null\n	str
+-	literal	42\n	str
+-	folded	1	str
+-	folded	false\n	str
+# --- !!str
+str	plain	123	str
+str	plain		str
+str	plain	true	str
+str	plain	~	str
+str	double	null	str
+str	plain	abc	str
+# --- !!int
+int	plain	12	int:12
+int	plain	-12	int:-12
+int	plain	0x1F	int:31
+int	plain	0o17	int:15
+int	double	12	int:12
+int	single	010	int:10
+int	plain	9223372036854775808	uint:9223372036854775808
+int	plain	99999999999999999999	overflow
+int	plain	abc	mismatch
+int	plain	1.5	mismatch
+int	plain		mismatch
+int	plain	1e3	mismatch
+int	plain	0b1	mismatch
+int	plain	true	mismatch
+# --- !!float
+float	plain	1.5	float:1.5
+float	plain	1	float:1
+float	plain	-3	float:-3
+float	plain	1e3	float:1000
+float	plain	.inf	float:inf
+float	plain	-.INF	float:-inf
+float	plain	.NaN	float:nan
+float	double	2.5	float:2.5
+float	plain	0x1F	mismatch
+float	plain	abc	mismatch
+float	plain		mismatch
+float	plain	1_0	mismatch
+float	plain	null	mismatch
+# --- !!bool
+bool	plain	true	bool:true
+bool	plain	False	bool:false
+bool	double	TRUE	bool:true
+bool	plain	yes	mismatch
+bool	plain	1	mismatch
+bool	plain		mismatch
+bool	plain	tRUE	mismatch
+# --- !!null
+null	plain	~	null
+null	plain		null
+null	plain	null	null
+null	double		null
+null	plain	NULL	null
+null	plain	nil	mismatch
+null	plain	0	mismatch
+null	plain	false	mismatch

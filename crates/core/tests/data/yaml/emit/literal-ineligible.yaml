@@ -1,0 +1,12 @@
+cr: "a\r\nb"
+trailing-space: "a \nb"
+trailing-tab: "a\t\nb"
+blank-line: "a\n \nb"
+leading-space: " a\nb"
+leading-tab: "\ta\nb"
+indented-after-empty: "\n a"
+only-breaks: "\n\n"
+control: "a\n\x01"
+next-line: "a\n\N"
+no-break: a b
+"key\nwith break": 1

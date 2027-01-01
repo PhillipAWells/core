@@ -18,6 +18,8 @@
 | `canonical-json` | `pawells_core::canonical_json` | Canonical JSON (RFC 8785): one fixed text for equal data, for hashing and signing. | [README](docs/canonical-json/README.md), [SPEC](docs/canonical-json/SPEC.md) |
 | `ids` | `pawells_core::ids` | `Id128`, `Uuid`, sortable `TimeOrderedId`, the `Entropy` port (with `SharedEntropy`) and the token grammar. | [README](docs/ids/README.md), [SPEC](docs/ids/SPEC.md) |
 | `version` | `pawells_core::version` | Semantic version and requirement parsing, matching and precedence as free functions over strings. | [SPEC](SPEC.md) |
+| `yaml` | `pawells_core::yaml` | A strict YAML 1.2 parser with a lossless syntax tree, and an emitter. | [README](docs/yaml/README.md), [SPEC](docs/yaml/SPEC.md) |
+| `yaml-serde` | `pawells_core::yaml` | `serde` support for `yaml`, which it enables. | [README](docs/yaml/README.md), [SPEC](docs/yaml/SPEC.md) |
 | `sync` | `pawells_core::sync` | Poison-tolerant `lock`, `read` and `write` over `Mutex` and `RwLock`. | [SPEC](SPEC.md) |
 | `testing` | `pawells_core::testing` | `block_on`, `poll_once`, seeded generator, sentinel assertions and `ContractReport`; with `clock` and `resilience` also `ManualTimer`. | [README](docs/testing/README.md), [SPEC](docs/testing/SPEC.md) |
 
@@ -85,7 +87,7 @@ Depend on both crates at the same version: `pawells-core-native` requires exactl
 sh scripts/check.sh   # from the repository root: all features, then each feature set and wasm32
 ```
 
-The integration tests of a module are `tests/<module>.rs` or `tests/<module>_*.rs` (`bson_*`, `canonical_json`, `canonical_json_vectors`, `clock`, `clock_vectors`, `digest`, `digest_vectors`, `encoding`, `encoding_base64`, `encoding_base64url`, `http_*`, `ids`, `resilience_backoff`, `resilience_breaker`, `resilience_breaker_clock`, `resilience_breaker_nanos`, `resilience_retry`, `resilience_timer`, `resilience_vectors`, `secrets_api`, `secrets_bearer`, `secrets_confidence_override`, `secrets_placeholders`, `secrets_scaling`, `secrets_scan_limit`, `sync`, `testing`, `uri_api`, `uri_vectors`, `version`, `version_vectors`) and are compiled only with that module's feature. The `*_vectors` tests read `testdata/vectors` of the repository and are not in the published crate. Each module's `README.md` is compiled as doctests.
+The integration tests of a module are `tests/<module>.rs` or `tests/<module>_*.rs` (`bson_*`, `canonical_json`, `canonical_json_vectors`, `clock`, `clock_vectors`, `digest`, `digest_vectors`, `encoding`, `encoding_base64`, `encoding_base64url`, `http_*`, `ids`, `resilience_backoff`, `resilience_breaker`, `resilience_breaker_clock`, `resilience_breaker_nanos`, `resilience_retry`, `resilience_timer`, `resilience_vectors`, `secrets_api`, `secrets_bearer`, `secrets_confidence_override`, `secrets_placeholders`, `secrets_scaling`, `secrets_scan_limit`, `sync`, `testing`, `uri_api`, `uri_vectors`, `version`, `version_vectors`, `yaml_*`) and are compiled only with that module's feature. The `*_vectors` tests read `testdata/vectors` of the repository. They and the `yaml_*` tests are not in the published crate. Each module's `README.md` is compiled as doctests.
 
 ## License
 

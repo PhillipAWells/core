@@ -1,0 +1,23 @@
+top:
+  ? []
+  : inline
+  ? !t {}
+  : |-
+    one
+    two
+  ? - a
+    - b
+  : - c
+    - d
+  ? k: v
+    l: w
+  : m: 1
+    'n':
+      - 2
+  ? !s
+    - a
+  : !m
+    k: v
+  ? - - nested
+  : []
+last: 1

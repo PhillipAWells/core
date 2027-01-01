@@ -1,0 +1,42 @@
+[
+  {
+    ".setup": {
+      "script": [
+        "echo setup",
+        "echo more"
+      ]
+    },
+    ".vars": {
+      "variables": {
+        "KEY": "value"
+      }
+    },
+    "build": {
+      "script": [
+        {
+          "$tag": "!reference",
+          "$value": [
+            ".setup",
+            "script"
+          ]
+        },
+        "cargo build",
+        {
+          "$tag": "!reference",
+          "$value": [
+            ".vars",
+            "variables",
+            "KEY"
+          ]
+        },
+        {
+          "$tag": "!reference",
+          "$value": [
+            ".setup",
+            "script"
+          ]
+        }
+      ]
+    }
+  }
+]

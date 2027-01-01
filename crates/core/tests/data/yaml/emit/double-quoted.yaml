@@ -1,0 +1,9 @@
+- "\\ \" \t"
+- "\0\a\b\t"
+- "\n\v\f\r\e"
+- "\N\L\P"
+- "\x01\x1A\x1F\x7F\x80\x9F"
+- "\uFEFF\uFFFE\uFFFF"
+- "\t' 😀 é"
+- '"quoted" back\slash '' it'
+- "\t "

@@ -44,3 +44,7 @@ all = { level = "warn", priority = -1 }
 # No debuginfo: test binaries and the target directory are about half the size.
 [profile.dev]
 debug = 0
+
+# The YAML property tests take minutes without optimisation. Overflow and debug checks stay on.
+[profile.dev.package.pawells-core]
+opt-level = 1

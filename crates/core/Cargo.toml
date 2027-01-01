@@ -8,7 +8,8 @@ publish.workspace = true
 repository.workspace = true
 description = "Small, dependency-light building blocks, each behind a Cargo feature."
 # These tests read the shared vectors, which are outside the crate.
-exclude = ["tests/*_vectors.rs", "tests/vectors"]
+# The YAML tests need a large data set, which is left out with them.
+exclude = ["tests/*_vectors.rs", "tests/vectors", "tests/yaml_*.rs", "tests/yaml", "tests/data/yaml"]
 
 [features]
 # Every module is opt-in: nothing is compiled unless a feature asks for it.
@@ -26,6 +27,8 @@ sync = []
 testing = []
 uri = ["dep:thiserror", "dep:url"]
 version = ["dep:semver"]
+yaml = ["dep:thiserror"]
+yaml-serde = ["yaml", "dep:serde"]
 
 [dependencies]
 httparse = { workspace = true, optional = true }

@@ -1,0 +1,19 @@
+outer:
+        inline: x
+        tagged: !t x
+        empty-seq: []
+        empty-map: !t {}
+        literal: |-
+                one
+                two
+        tagged-literal: !t |
+                one
+        seq:
+                - a
+        map:
+                k: v
+        tagged-seq: !s
+                - a
+        tagged-map: !m
+                k: v
+last: 1

@@ -18,17 +18,19 @@
 | `canonical-json` | `pawells_core::canonical_json` | none |
 | `ids` | `pawells_core::ids` | none |
 | `version` | `pawells_core::version` | `semver` |
+| `yaml` | `pawells_core::yaml` | `thiserror` |
+| `yaml-serde` | `serde` support in `pawells_core::yaml`; turns on `yaml` | `serde` |
 | `sync` | `pawells_core::sync` | none |
 | `testing` | `pawells_core::testing` | none |
 
 - There are no default features. With none enabled the crate is empty.
 - Features are additive: enabling one never changes another module's behaviour, and every combination must build. The only cross-feature items are `digest::{sha256_hex, hmac_sha256_hex}` (present when `digest` and `encoding` are both on); and `testing::ManualTimer` (present when `testing`, `resilience` and `clock` are all on). `resilience::Timer` needs no other feature.
-- `bson-serde` enables `bson`.
+- `bson-serde` enables `bson`, and `yaml-serde` enables `yaml`.
 - `resilience` enables `clock`, because `CircuitBreaker` reads its time from a `Clock`.
 - `resilience` also compiles the `sync` module privately (not exported unless `sync` is on) for its breaker locks.
 - `canonical-json`, `clock`, `digest`, `encoding`, `ids`, `sync` and `testing` have no dependencies, do no I/O and build for `wasm32-unknown-unknown`. `version` has one dependency (`semver`, without its `std` feature).
 - Every feature builds for `wasm32-unknown-unknown`, alone and together. The library holds no target-specific code and makes no direct call to a clock, file system, socket, process, thread or environment variable; `clippy.toml` denies them, and the project checks build and lint the crate for wasm32. The guard sees direct calls only, not what a dependency does.
-- Public enums that may grow are `#[non_exhaustive]`. Error messages never carry secrets; each module specification states which values its errors carry. The `resilience`, `secrets` and `uri` errors derive `thiserror`; the `canonical-json`, `encoding`, `ids`, `testing` and `version` errors are hand-written (`Display` and `std::error::Error`), `clock` and `digest` have no error type, and none of `canonical-json`, `clock`, `digest`, `encoding`, `ids`, `testing` and `version` enables `thiserror`.
+- Public enums that may grow are `#[non_exhaustive]`. Error messages never carry secrets; each module specification states which values its errors carry. The `resilience`, `secrets`, `uri` and most `yaml` errors derive `thiserror`; the `canonical-json`, `encoding`, `ids`, `testing` and `version` errors are hand-written (`Display` and `std::error::Error`), `clock` and `digest` have no error type, and none of `canonical-json`, `clock`, `digest`, `encoding`, `ids`, `testing` and `version` enables `thiserror`.
 - Placement rule: a primitive or protocol codec is a feature of this crate when it is pure and sans-io and builds for `wasm32-unknown-unknown`. Anything that needs the operating system (the system clock, files, TLS, OS entropy, sockets, threads) belongs to `pawells-core-native`, which depends on this crate and never the reverse.
 
 ## Output
@@ -51,6 +53,7 @@ The crate records no telemetry and prints nothing (`#![cfg_attr(not(test), deny(
 - `digest`: [`docs/digest/SPEC.md`](docs/digest/SPEC.md)
 - `encoding`: [`docs/encoding/SPEC.md`](docs/encoding/SPEC.md)
 - `canonical-json`: [`docs/canonical-json/SPEC.md`](docs/canonical-json/SPEC.md)
+- `yaml`, `yaml-serde`: [`docs/yaml/SPEC.md`](docs/yaml/SPEC.md)
 - `ids`: [`docs/ids/SPEC.md`](docs/ids/SPEC.md)
 - `testing`: [`docs/testing/SPEC.md`](docs/testing/SPEC.md)
 - `version`: specified below.

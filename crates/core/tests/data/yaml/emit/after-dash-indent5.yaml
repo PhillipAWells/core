@@ -1,0 +1,24 @@
+- x
+- !t x
+- []
+- !t {}
+- |-
+     one
+     two
+- !t |
+     one
+- k: v
+  l: w
+- - a
+  - b
+- !s
+  - a
+- !m
+  k: v
+  l: w
+- - - deep: 1
+      next:
+           - 2
+- !s
+  - !s
+    - a

@@ -1,0 +1,38 @@
+strip: |-
+  a
+  b
+clip: |
+  a
+keep-two: |+
+  a
+
+keep-three: |+
+  a
+
+
+leading-empty: |-
+
+
+  a
+interior-empty: |-
+  a
+
+
+  b
+indented-later: |-
+  a
+    b
+  	c	d
+markers: |-
+  ---
+  ...
+  # not a comment
+  true
+nested:
+  - |+
+    a
+
+  - b
+last-kept: |+
+  a
+
