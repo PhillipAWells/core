@@ -31,7 +31,7 @@ tls = ["dep:rustls", "dep:rustls-native-certs", "dep:thiserror"]
 [dependencies]
 pawells-core.workspace = true
 getrandom = { workspace = true, optional = true }
-rustls = { workspace = true, optional = true, features = ["ring"] }
+rustls = { workspace = true, optional = true, features = ["aws_lc_rs"] }
 rustls-native-certs = { workspace = true, optional = true }
 thiserror = { workspace = true, optional = true }
 

@@ -11,7 +11,7 @@ Operating-system adapters for `pawells-core`. The crate depends on `pawells-core
 | `http-client` | `pawells_core_native::http_client` | `pawells-core/http`, `thiserror` |
 | `scratch` | `pawells_core_native::scratch` | none |
 | `testing` | `pawells_core_native::testing` | none |
-| `tls` | `pawells_core_native::tls` | `rustls` (`ring`), `rustls-native-certs`, `thiserror` |
+| `tls` | `pawells_core_native::tls` | `rustls` (`aws-lc-rs`), `rustls-native-certs`, `thiserror` |
 
 There are no default features, and every feature builds alone. The crate records no telemetry and prints nothing.
 
