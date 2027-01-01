@@ -451,7 +451,9 @@ Value-objects and classes for measuring and formatting durations.
 
 | Symbol | Kind | Description |
 | ------ | ---- | ----------- |
-| `HashToken(token)` | function | SHA-256 of a string as 64 hexadecimal characters, synchronous in any runtime. A plain digest: not a password hash and not a MAC. |
+| `Sha256(input)` | function | SHA-256 of a string (as UTF-8) or `Uint8Array`, as a 32-byte `Uint8Array`, synchronous in any runtime. A plain digest: not a password hash and not a MAC. |
+| `Sha256Hex(input)` | function | The same as 64 lowercase hexadecimal characters. |
+| `HashToken(token)` | function | `Sha256Hex` for strings only. |
 | `Crc32c(input)` | function | CRC-32C (Castagnoli) checksum of a string (as UTF-8) or `Uint8Array`, as an unsigned 32-bit number. |
 
 ---

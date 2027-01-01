@@ -108,6 +108,8 @@ exports[`package entry point > exposes exactly the recorded runtime exports 1`] 
   "SanitizeJsonSchema",
   "SanitizePropertyKey",
   "ScreamingSnakeCase",
+  "Sha256",
+  "Sha256Hex",
   "Sleep",
   "Slugify",
   "SnakeCase",
