@@ -30,7 +30,7 @@ clock.set_unix_nanos(0);
 assert_eq!(clock.monotonic_nanos() - started, 3_000_000_000);
 ```
 
-The operating-system clock is `SystemClock` in [`pawells-core-native`](../../../core-native/README.md).
+The operating-system clock is `SystemClock` in [`pawells-core-native`](https://github.com/PhillipAWells/core/blob/main/crates/core-native/README.md).
 
 ## API
 
@@ -38,7 +38,8 @@ The operating-system clock is `SystemClock` in [`pawells-core-native`](../../../
 |---|---|
 | `Clock` | `now_unix_nanos() -> i64`, `monotonic_nanos() -> u64`, default `now_millis() -> i64`. Object safe; also implemented for `&C`, `Box<C>` and `Arc<C>`. |
 | `SharedClock` | Marker trait `Clock + Send + Sync` with a blanket impl; exists on every target. |
-| `ManualClock` | Deterministic, atomic, `Send + Sync`: `new(unix_nanos)`, `advance(Duration)`, `set_unix_nanos(i64)`. |
+| `ManualClock` | Deterministic, atomic, `Send + Sync`: `new(unix_nanos)`, `advance(Duration)`, `set_unix_nanos(i64)`, `snapshot() -> (i64, u64)` (both timelines, read together). |
+| `format_iso8601_millis(i64) -> String` | Unix milliseconds as ISO-8601 UTC with millisecond precision. |
 
 ## Development
 

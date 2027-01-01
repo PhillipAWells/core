@@ -2,7 +2,7 @@
 
 ## Description
 
-`pawells-core-native` holds the operating-system adapters for [`pawells-core`](../core/README.md). Each one is a module behind a Cargo feature; none is on by default.
+`pawells-core-native` holds the operating-system adapters for [`pawells-core`](https://github.com/PhillipAWells/core/blob/main/crates/core/README.md). Each one is a module behind a Cargo feature; none is on by default.
 
 | Feature | Module | Purpose |
 |---|---|---|

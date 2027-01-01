@@ -2,7 +2,7 @@
 
 ## Description
 
-`pawells-core` holds small, dependency-light building blocks. Each one is a module behind a Cargo feature of the same name. No feature is on by default, so a consumer compiles only what it asks for. The crate runs on every target, `wasm32-unknown-unknown` included; code that needs the operating system is in [`pawells-core-native`](../core-native/README.md). And the modules do not depend on one another, except that `resilience` enables `clock`.
+`pawells-core` holds small, dependency-light building blocks. Each one is a module behind a Cargo feature of the same name. No feature is on by default, so a consumer compiles only what it asks for. The crate runs on every target, `wasm32-unknown-unknown` included; code that needs the operating system is in [`pawells-core-native`](https://github.com/PhillipAWells/core/blob/main/crates/core-native/README.md). And the modules do not depend on one another, except that `resilience` enables `clock`.
 
 | Feature | Module | Purpose | Docs |
 |---|---|---|---|
@@ -84,7 +84,7 @@ Depend on both crates at the same version: `pawells-core-native` requires exactl
 sh scripts/check.sh   # from the repository root: all features, then each feature set and wasm32
 ```
 
-The integration tests of a module are `tests/<module>.rs` or `tests/<module>_*.rs` (`clock`, `digest`, `encoding`, `encoding_base64`, `encoding_base64url`, `ids`, `resilience_backoff`, `resilience_breaker`, `resilience_breaker_clock`, `resilience_breaker_nanos`, `resilience_retry`, `resilience_timer`, `secrets_api`, `secrets_bearer`, `secrets_confidence_override`, `secrets_placeholders`, `secrets_scaling`, `secrets_scan_limit`, `sync`, `testing`, `uri_api`, `version`) and are compiled only with that module's feature. Each module's `README.md` is compiled as doctests.
+The integration tests of a module are `tests/<module>.rs` or `tests/<module>_*.rs` (`bson_*`, `clock`, `digest`, `encoding`, `encoding_base64`, `encoding_base64url`, `http_*`, `ids`, `resilience_backoff`, `resilience_breaker`, `resilience_breaker_clock`, `resilience_breaker_nanos`, `resilience_retry`, `resilience_timer`, `resilience_vectors`, `secrets_api`, `secrets_bearer`, `secrets_confidence_override`, `secrets_placeholders`, `secrets_scaling`, `secrets_scan_limit`, `sync`, `testing`, `uri_api`, `uri_vectors`, `version`) and are compiled only with that module's feature. `resilience_vectors` and `uri_vectors` read `testdata/vectors` of the repository and are not in the published crate. Each module's `README.md` is compiled as doctests.
 
 ## License
 
