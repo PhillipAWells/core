@@ -36,6 +36,7 @@ thiserror = { workspace = true, optional = true }
 url = { workspace = true, optional = true }
 
 [dev-dependencies]
+allocation-counter.workspace = true
 futures-util.workspace = true
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true

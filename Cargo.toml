@@ -12,6 +12,8 @@ publish = ["pawells"]
 repository = "https://github.com/PhillipAWells/core"
 
 [workspace.dependencies]
+# Tests only: replaces the global allocator of the test binary that uses it, and counts per thread.
+allocation-counter = "0.8"
 # Members require each other at exactly the workspace version: change both together.
 pawells-core = { path = "crates/core", version = "=4.0.0", registry = "pawells" }
 # Without default features; a feature that needs more asks for it.

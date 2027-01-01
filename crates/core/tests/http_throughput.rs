@@ -8,9 +8,9 @@
 //! PAWELLS_HTTP_BENCH=20000 cargo test -p pawells-core --features http,testing --release --test http_throughput -- --nocapture
 //! ```
 //!
-//! The numbers are informational; nothing asserts on time. An allocation-counting harness is
-//! not included because a counting global allocator needs `unsafe impl GlobalAlloc`, which the
-//! workspace's `#![forbid(unsafe_code)]` policy rules out.
+//! The numbers are informational; nothing asserts on time or allocations. To count allocations, use
+//! the `allocation-counter` dev-dependency in a test binary of its own, as
+//! `tests/bson_allocations.rs` does: it replaces the global allocator without `unsafe` code here.
 #![cfg(feature = "http")]
 // Test code may use threads, time and files; see clippy.toml.
 #![allow(clippy::disallowed_methods, clippy::disallowed_types)]
