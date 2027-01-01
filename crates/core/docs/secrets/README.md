@@ -134,7 +134,7 @@ assert!(scanner.scan("see TICKET-123456").found);
 | `warm_up()` | Compile the built-in catalog and the default registry now, so the first scan does not pay for it; call it once at start-up in latency-sensitive code. |
 | `SecretPattern`, `Matcher`, `Validator`, `SecretPatternClass`, `Confidence` | Pattern definition types. |
 | `SecretMatch`, `ScanResult`, `ScanOptions`, `StorePolicy`, `StoreSafetyResult` | Result and option types. |
-| `SecretsError` | The error enum; its only variant is `DuplicatePatternId`. |
+| `SecretsError` | The error enum; its variants are `DuplicatePatternId` (registration) and `UnknownConfidenceOverride` (`check_options`). |
 | `MAX_SCAN_INPUT_LENGTH` (default scan limit), `MAX_SCAN_INPUT_LENGTH_HARD` (cap on the per-call limit), `MAX_REDACTION_DEPTH`, `REDACTED_MARKER`, `MAX_DEPTH_MARKER`, `OVERSIZED_INPUT_MARKER` | Limits and redaction markers. |
 
 ## Development

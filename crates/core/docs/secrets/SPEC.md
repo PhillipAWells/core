@@ -191,7 +191,7 @@ Pattern class and confidence are enums and the matcher is the `Matcher` enum. `S
 
 ## Contracts and Invariants
 
-- No public function panics for any `&str`/`Value` input (empty, oversized, deeply nested, non-ASCII), and no library code uses `unsafe`, `unwrap` or `expect`. The sole error is `register_pattern` / `create_secret_scanner` / `SecretScanner::register_pattern` returning `DuplicatePatternId`.
+- No public function panics for any `&str`/`Value` input (empty, oversized, deeply nested, non-ASCII), and no library code uses `unsafe`, `unwrap` or `expect`. The only errors are `DuplicatePatternId`, from `register_pattern`, `create_secret_scanner` and `SecretScanner::register_pattern`, and `UnknownConfidenceOverride`, from `SecretScanner::check_options`.
 - Determinism: with a fixed registry, identical `content` and `options` give equal results. `register_pattern` is the only source of change between calls; scanner instances are unaffected by it.
 - `redact_object` and `redact_object_with` never mutate their input.
 - Secrets never surface verbatim in results: `SecretMatch` holds offsets and a redacted context only, and `reason` strings carry descriptions only.
