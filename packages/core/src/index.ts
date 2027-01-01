@@ -16,5 +16,6 @@ export * from './retry.js';
 export * from './single-flight.js';
 export * from './composite-deadline.js';
 export * from './hash-token.js';
+export * from './sha256.js';
 export * from './crc32c.js';
 export * from './assert-secure-uri.js';

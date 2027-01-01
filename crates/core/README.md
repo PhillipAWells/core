@@ -2,7 +2,7 @@
 
 ## Description
 
-`pawells-core` holds small, dependency-light building blocks. Each one is a module behind a Cargo feature of the same name. No feature is on by default, so a consumer compiles only what it asks for. The crate runs on every target, `wasm32-unknown-unknown` included; code that needs the operating system is in [`pawells-core-native`](https://github.com/PhillipAWells/core/blob/main/crates/core-native/README.md). And the modules do not depend on one another, except that `resilience` enables `clock`.
+`pawells-core` holds small, dependency-light building blocks. Each one is a module behind a Cargo feature of the same name (`-` becomes `_`). No feature is on by default, so a consumer compiles only what it asks for. The crate runs on every target, `wasm32-unknown-unknown` included; code that needs the operating system is in [`pawells-core-native`](https://github.com/PhillipAWells/core/blob/main/crates/core-native/README.md). And the modules do not depend on one another, except that `resilience` enables `clock`.
 
 | Feature | Module | Purpose | Docs |
 |---|---|---|---|
@@ -15,6 +15,7 @@
 | `clock` | `pawells_core::clock` | Injected time: `Clock`, its `Send + Sync` form `SharedClock`, the deterministic `ManualClock` and `format_iso8601_millis` (Unix milliseconds to an ISO-8601 UTC string). | [README](docs/clock/README.md), [SPEC](docs/clock/SPEC.md) |
 | `digest` | `pawells_core::digest` | In-house SHA-256, HMAC-SHA-256 and a constant-time comparison. | [README](docs/digest/README.md), [SPEC](docs/digest/SPEC.md) |
 | `encoding` | `pawells_core::encoding` | Strict hex, base64 and base64url encoding and decoding. | [README](docs/encoding/README.md), [SPEC](docs/encoding/SPEC.md) |
+| `canonical-json` | `pawells_core::canonical_json` | Canonical JSON (RFC 8785): one fixed text for equal data, for hashing and signing. | [README](docs/canonical-json/README.md), [SPEC](docs/canonical-json/SPEC.md) |
 | `ids` | `pawells_core::ids` | `Id128`, `Uuid`, sortable `TimeOrderedId`, the `Entropy` port (with `SharedEntropy`) and the token grammar. | [README](docs/ids/README.md), [SPEC](docs/ids/SPEC.md) |
 | `version` | `pawells_core::version` | Semantic version and requirement parsing, matching and precedence as free functions over strings. | [SPEC](SPEC.md) |
 | `sync` | `pawells_core::sync` | Poison-tolerant `lock`, `read` and `write` over `Mutex` and `RwLock`. | [SPEC](SPEC.md) |
@@ -84,7 +85,7 @@ Depend on both crates at the same version: `pawells-core-native` requires exactl
 sh scripts/check.sh   # from the repository root: all features, then each feature set and wasm32
 ```
 
-The integration tests of a module are `tests/<module>.rs` or `tests/<module>_*.rs` (`bson_*`, `clock`, `digest`, `encoding`, `encoding_base64`, `encoding_base64url`, `http_*`, `ids`, `resilience_backoff`, `resilience_breaker`, `resilience_breaker_clock`, `resilience_breaker_nanos`, `resilience_retry`, `resilience_timer`, `resilience_vectors`, `secrets_api`, `secrets_bearer`, `secrets_confidence_override`, `secrets_placeholders`, `secrets_scaling`, `secrets_scan_limit`, `sync`, `testing`, `uri_api`, `uri_vectors`, `version`) and are compiled only with that module's feature. `resilience_vectors` and `uri_vectors` read `testdata/vectors` of the repository and are not in the published crate. Each module's `README.md` is compiled as doctests.
+The integration tests of a module are `tests/<module>.rs` or `tests/<module>_*.rs` (`bson_*`, `canonical_json`, `canonical_json_vectors`, `clock`, `clock_vectors`, `digest`, `digest_vectors`, `encoding`, `encoding_base64`, `encoding_base64url`, `http_*`, `ids`, `resilience_backoff`, `resilience_breaker`, `resilience_breaker_clock`, `resilience_breaker_nanos`, `resilience_retry`, `resilience_timer`, `resilience_vectors`, `secrets_api`, `secrets_bearer`, `secrets_confidence_override`, `secrets_placeholders`, `secrets_scaling`, `secrets_scan_limit`, `sync`, `testing`, `uri_api`, `uri_vectors`, `version`, `version_vectors`) and are compiled only with that module's feature. The `*_vectors` tests read `testdata/vectors` of the repository and are not in the published crate. Each module's `README.md` is compiled as doctests.
 
 ## License
 

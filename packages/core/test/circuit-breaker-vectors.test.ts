@@ -55,8 +55,10 @@ describe('circuit breaker vectors', () => {
 		const breaker = new CircuitBreaker({ ...config, maxHalfOpenProbes: config.maxHalfOpenProbes ?? Infinity });
 		const calls = new Map<string, IPending>();
 
+		let now = 0;
 		for (const [index, { atMs, operation, call, expected }] of steps.entries()) {
-			vi.setSystemTime(atMs);
+			vi.advanceTimersByTime(atMs - now);
+			now = atMs;
 			let actual: IStep['expected'] | undefined;
 			switch (operation) {
 				case 'start': {
@@ -124,7 +126,7 @@ describe('half-open probes', () => {
 		vi.useFakeTimers({ now: 0 });
 		const breaker = new CircuitBreaker({ failureThreshold: 1, resetTimeoutMs: 10 });
 		breaker.RecordFailure();
-		vi.setSystemTime(10);
+		vi.advanceTimersByTime(10);
 		const fail = (): Promise<never> => {
 			throw new Error('sync');
 		};
@@ -136,7 +138,7 @@ describe('half-open probes', () => {
 		vi.useFakeTimers({ now: 0 });
 		const breaker = new CircuitBreaker({ failureThreshold: 1, resetTimeoutMs: 10 });
 		breaker.RecordFailure();
-		vi.setSystemTime(10);
+		vi.advanceTimersByTime(10);
 		await expect(breaker.Execute(async () => AbortSignal.abort().throwIfAborted())).rejects.toThrow();
 		expect(breaker.State).toBe('open');
 	});
@@ -195,5 +197,36 @@ describe('half-open probes', () => {
 		for (const value of [0, -1, Infinity, -Infinity]) {
 			expect(() => new CircuitBreaker({ [name]: value })).toThrow(name);
 		}
+	});
+});
+
+describe('clock', () => {
+	afterEach(() => {
+		vi.useRealTimers();
+		vi.unstubAllGlobals();
+	});
+
+	it('ignores changes of the system clock', () => {
+		vi.useFakeTimers({ now: 1_000_000 });
+		const breaker = new CircuitBreaker({ failureThreshold: 1, resetTimeoutMs: 1000 });
+		breaker.RecordFailure();
+		vi.setSystemTime(9_000_000);
+		expect(breaker.State).toBe('open');
+		vi.setSystemTime(0);
+		vi.advanceTimersByTime(999);
+		expect(breaker.State).toBe('open');
+		vi.advanceTimersByTime(1);
+		expect(breaker.State).toBe('halfOpen');
+	});
+
+	it('uses Date.now in a runtime without performance', () => {
+		vi.useFakeTimers({ now: 0 });
+		vi.stubGlobal('performance', undefined);
+		const breaker = new CircuitBreaker({ failureThreshold: 1, resetTimeoutMs: 1000 });
+		breaker.RecordFailure();
+		vi.setSystemTime(999);
+		expect(breaker.State).toBe('open');
+		vi.setSystemTime(1000);
+		expect(breaker.State).toBe('halfOpen');
 	});
 });

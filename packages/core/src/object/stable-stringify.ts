@@ -33,6 +33,10 @@ export interface IStableStringifyOptions {
  * DAG) is serialized normally rather than being falsely flagged — only a genuine
  * ancestor-of-itself cycle is replaced with `options.circularPlaceholder`.
  *
+ * For data that came from valid JSON (I-JSON, RFC 7493) the output is the canonical JSON of RFC 8785.
+ * The Rust crate `pawells-core` gives the same text (`canonical_json::canonicalize`), but refuses
+ * integers beyond `Number.MAX_SAFE_INTEGER`, which JavaScript has already rounded by then.
+ *
  * Value handling otherwise mirrors `JSON.stringify`: a value with a `toJSON` method is converted
  * via that method first; `undefined`, functions, and symbols are omitted from object properties
  * and become `null` inside arrays (or `undefined` itself, at the top level, matching

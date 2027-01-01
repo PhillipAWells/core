@@ -148,7 +148,7 @@ describe('HashToken', () => {
 			const hadGetBuiltinModule = Object.prototype.hasOwnProperty.call(processWithGetBuiltinModule, 'getBuiltinModule');
 			const originalGetBuiltinModule = processWithGetBuiltinModule.getBuiltinModule;
 
-			const digest = vi.fn(() => 'stub-digest');
+			const digest = vi.fn(() => Uint8Array.of(0xab, 0x01));
 			const update = vi.fn(() => ({ digest }));
 			const createHashStub = vi.fn(() => ({ update, digest }));
 			const getBuiltinModuleStub = vi.fn(() => ({ createHash: createHashStub }));
@@ -159,7 +159,7 @@ describe('HashToken', () => {
 				vi.resetModules();
 				const { HashToken: HashTokenStubbed } = await import('../src/index.js');
 
-				expect(HashTokenStubbed('token')).toBe('stub-digest');
+				expect(HashTokenStubbed('token')).toBe('ab01');
 				expect(getBuiltinModuleStub).toHaveBeenCalledWith('crypto');
 				expect(createHashStub).toHaveBeenCalledWith('sha256');
 			} finally {

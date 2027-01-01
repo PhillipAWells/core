@@ -355,7 +355,7 @@ Utilities for cloning, diffing, picking, merging, hashing, and filtering plain o
 | `ObjectSetPropertyByPath<T>(obj, path, value)`         | function  | Sets a nested property by dot-notation path, creating intermediate objects as needed. Never throws: unsafe paths and properties that cannot be written are left alone.                 |
 | `ObjectSortKeys<T>(object, options?)` | function | Returns a copy of `object` with keys sorted; `numeric: true` sorts keys that start with a number by that number, ahead of the others. Symbol keys are kept. |
 | `IObjectSortKeysOptions` | interface | `{ numeric?: boolean }` |
-| `StableStringify(value, options?)` | function | JSON text with object keys sorted, so equal content gives equal text. Cycles, also through `toJSON`, become `circularPlaceholder` (`'[Circular]'`). Returns `undefined` and throws for `BigInt` where `JSON.stringify` would. |
+| `StableStringify(value, options?)` | function | JSON text with object keys sorted, so equal content gives equal text. Data that came from JSON gives canonical JSON (RFC 8785), the same text as `canonical_json` of the Rust crate `pawells-core`, which refuses integers beyond `Number.MAX_SAFE_INTEGER`. Cycles, also through `toJSON`, become `circularPlaceholder` (`'[Circular]'`). Returns `undefined` and throws for `BigInt` where `JSON.stringify` would. |
 | `IStableStringifyOptions` | interface | `{ circularPlaceholder?: string }` |
 | `ObjectToKeyValuePairs<T>(obj)`                        | function  | Converts a `Record<string, T>` to `[key, value]` pairs.                                               |
 | `SanitizePropertyKey(key)`                             | function  | Returns the trimmed key, or `undefined` if the key is dangerous before or after trimming. |
@@ -451,7 +451,9 @@ Value-objects and classes for measuring and formatting durations.
 
 | Symbol | Kind | Description |
 | ------ | ---- | ----------- |
-| `HashToken(token)` | function | SHA-256 of a string as 64 hexadecimal characters, synchronous in any runtime. A plain digest: not a password hash and not a MAC. |
+| `Sha256(input)` | function | SHA-256 of a string (as UTF-8) or `Uint8Array`, as a 32-byte `Uint8Array`, synchronous in any runtime. A plain digest: not a password hash and not a MAC. |
+| `Sha256Hex(input)` | function | The same as 64 lowercase hexadecimal characters. |
+| `HashToken(token)` | function | `Sha256Hex` for strings only. |
 | `Crc32c(input)` | function | CRC-32C (Castagnoli) checksum of a string (as UTF-8) or `Uint8Array`, as an unsigned 32-bit number. |
 
 ---
@@ -522,7 +524,7 @@ All schemas are built with Zod 4, imported from `zod`.
 | `TRetryTimeoutErrorMetadata` | type | Metadata of `RetryTimeoutError`. |
 | `ComputeBackoffDelay(attempt, options, random?)` | function | The delay before the retry after zero-based `attempt`, with jitter, from 0 to `maxDelay`. A `random` value that is not finite counts as 0.5, and any other is clamped to 0 to 1. |
 | `IBackoffOptions` | interface | `initialDelay`, `maxDelay`, `backoffMultiplier` (at least 1; ignored by `linear`), `backoffStrategy`, `jitterFactor` (0 to 1) |
-| `CircuitBreaker` | class | `Execute(fn, signal?)`, `State`, `CanExecute`, `RecordSuccess()`, `RecordFailure()`, `Reset()`. Defaults: opens after 5 failures, half-opens after 30 s, closes after 1 success. While half-open, `Execute` runs one probe at a time and refuses other calls as if open. A probe holds its slot until `fn` settles; aborting `signal` gives the call up without recording an outcome. Outcomes of calls that started before the circuit last opened or was reset are ignored. |
+| `CircuitBreaker` | class | `Execute(fn, signal?)`, `State`, `CanExecute`, `RecordSuccess()`, `RecordFailure()`, `Reset()`. Defaults: opens after 5 failures, half-opens after 30 s, closes after 1 success. While half-open, `Execute` runs one probe at a time and refuses other calls as if open. A probe holds its slot until `fn` settles; aborting `signal` gives the call up without recording an outcome. Outcomes of calls that started before the circuit last opened or was reset are ignored. Reads `performance.now`, so changes of the system clock have no effect, or `Date.now` where that is missing. |
 | `ICircuitBreakerOptions` | interface | `failureThreshold`, `resetTimeoutMs`, `successThreshold` (thresholds at least 1), `maxHalfOpenProbes` (default 1; `Infinity` for no limit) |
 | `TCircuitState` | type | `'closed' \| 'open' \| 'halfOpen'` |
 | `CircuitOpenError` | class | Thrown by `Execute` while the circuit is open, or half-open with every probe slot taken (code `CIRCUIT_OPEN`). |
