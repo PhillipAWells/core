@@ -139,6 +139,38 @@ describe('ObjectEquals Date, RegExp, errors and arrays', () => {
 	});
 });
 
+describe('ObjectEquals web types and weak references', () => {
+	it('compares URL by address', () => {
+		check(new URL('https://a.example/x?y=1'), new URL('https://a.example/x?y=1'), true);
+		check(new URL('https://a.example'), new URL('https://b.example'), false);
+	});
+
+	it('compares URLSearchParams by parameters and their order', () => {
+		check(new URLSearchParams('a=1&b=2'), new URLSearchParams({ a: '1', b: '2' }), true);
+		check(new URLSearchParams('a=1'), new URLSearchParams('a=2'), false);
+		check(new URLSearchParams('a=1&b=2'), new URLSearchParams('b=2&a=1'), false);
+	});
+
+	it('compares Headers by content, whatever the case and order of the names', () => {
+		check(new Headers({ A: '1', b: '2' }), new Headers({ B: '2', a: '1' }), true);
+		check(new Headers({ a: '1' }), new Headers({ a: '2' }), false);
+		check(new Headers({ a: '1' }), new Headers(), false);
+	});
+
+	it('matches a WeakRef only with itself', () => {
+		const target = {};
+		const ref = new WeakRef(target);
+		check(ref, ref, true);
+		check(ref, new WeakRef(target), false);
+	});
+
+	it('compares an impostor by its properties', () => {
+		const impostor = (id: number): object => Object.assign(Object.create(URL.prototype) as object, { id });
+		check(impostor(1), impostor(1), true);
+		check(impostor(1), impostor(2), false);
+	});
+});
+
 describe('ObjectEquals binary data', () => {
 	it('compares views by the content they cover', () => {
 		const padded = new Uint8Array([9, 1]).buffer;

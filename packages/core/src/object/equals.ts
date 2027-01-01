@@ -89,6 +89,14 @@ const BUILT_INS: readonly IBuiltInReader[] = [
 	Weak(WeakMap),
 	Weak(WeakSet),
 	{
+		Name: 'WeakRef',
+		Type: WeakRef,
+		Read: (value) => {
+			Reflect.apply(WeakRef.prototype.deref, value, []);
+			return { Form: 'hidden' };
+		},
+	},
+	{
 		Name: 'Promise',
 		Type: Promise,
 		// A promise offers no side-effect-free probe, but it is never a plain object.
@@ -98,6 +106,28 @@ const BUILT_INS: readonly IBuiltInReader[] = [
 	Buffer(ArrayBuffer),
 	// Browsers without cross-origin isolation do not define SharedArrayBuffer.
 	...(typeof SharedArrayBuffer === 'function' ? [Buffer(SharedArrayBuffer)] : []),
+	// The web types are not part of the language, so a runtime may lack them.
+	...(typeof URL === 'function'
+		? [{ Name: 'URL', Type: URL, Read: (value: object) => Scalar(Reflect.get(URL.prototype, 'href', value)) }]
+		: []),
+	...(typeof URLSearchParams === 'function'
+		? [
+				{
+					Name: 'URLSearchParams',
+					Type: URLSearchParams,
+					Read: (value: object) => Scalar(Reflect.apply(URLSearchParams.prototype.toString, value, [])),
+				},
+			]
+		: []),
+	...(typeof Headers === 'function'
+		? [
+				{
+					Name: 'Headers',
+					Type: Headers,
+					Read: (value: object): TContent => ({ Form: 'list', Items: [...Reflect.apply(Headers.prototype.entries, value, [])] }),
+				},
+			]
+		: []),
 	Boxed(Number),
 	Boxed(String),
 	Boxed(Boolean),
@@ -269,10 +299,11 @@ class Comparison {
  * - arrays, typed arrays, data views and array buffers: the same items in the same order;
  * - maps and sets: the same entries or members, in any order;
  * - dates, regular expressions and boxed primitives: the same time, pattern and flags, or value;
+ * - `URL`, `URLSearchParams` and `Headers`: the same address, parameters in the same order, or headers;
  * - errors: the same `name`, `message`, `cause`, `errors` and own properties, whatever the stack;
  * - other objects: the same enumerable string keys and symbol keys, holding matching values.
  *
- * Functions, weak collections and promises match only themselves. Cyclic structures are
+ * Functions, weak collections, weak references and promises match only themselves. Cyclic structures are
  * supported; very deeply nested ones can exhaust the call stack.
  *
  * @param a - One value
