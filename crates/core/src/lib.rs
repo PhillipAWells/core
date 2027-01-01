@@ -1,12 +1,13 @@
 //! Small, dependency-light building blocks that run on every target, `wasm32-unknown-unknown`
 //! included. Code that needs the operating system is in `pawells-core-native`.
 //!
-//! Each module sits behind a Cargo feature of the same name and is compiled only when that
+//! Each module sits behind a Cargo feature of the same name (`-` becomes `_`) and is compiled only when that
 //! feature is enabled:
 //!
 //! | Feature | Module | Purpose |
 //! |---|---|---|
 //! | `bson` | `pawells_core::bson` | A strict BSON codec; `bson-serde` adds `serde` support. |
+//! | `canonical-json` | `pawells_core::canonical_json` | Canonical JSON (RFC 8785) for hashing and signing. |
 //! | `clock` | `pawells_core::clock` | Injected time: `Clock`, `ManualClock`. |
 //! | `digest` | `pawells_core::digest` | SHA-256, HMAC-SHA-256 and a constant-time comparison. |
 //! | `encoding` | `pawells_core::encoding` | Strict hex and base64 encoding and decoding. |
@@ -38,6 +39,8 @@
 
 #[cfg(feature = "bson")]
 pub mod bson;
+#[cfg(feature = "canonical-json")]
+pub mod canonical_json;
 #[cfg(feature = "clock")]
 pub mod clock;
 #[cfg(feature = "digest")]

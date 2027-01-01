@@ -15,6 +15,7 @@
 | `clock` | `pawells_core::clock` | none |
 | `digest` | `pawells_core::digest` | none |
 | `encoding` | `pawells_core::encoding` | none |
+| `canonical-json` | `pawells_core::canonical_json` | none |
 | `ids` | `pawells_core::ids` | none |
 | `version` | `pawells_core::version` | `semver` |
 | `sync` | `pawells_core::sync` | none |
@@ -25,9 +26,9 @@
 - `bson-serde` enables `bson`.
 - `resilience` enables `clock`, because `CircuitBreaker` reads its time from a `Clock`.
 - `resilience` also compiles the `sync` module privately (not exported unless `sync` is on) for its breaker locks.
-- `clock`, `digest`, `encoding`, `ids`, `sync` and `testing` have no dependencies, do no I/O and build for `wasm32-unknown-unknown`. `version` has one dependency (`semver`, without its `std` feature).
+- `canonical-json`, `clock`, `digest`, `encoding`, `ids`, `sync` and `testing` have no dependencies, do no I/O and build for `wasm32-unknown-unknown`. `version` has one dependency (`semver`, without its `std` feature).
 - Every feature builds for `wasm32-unknown-unknown`, alone and together. The library holds no target-specific code and makes no direct call to a clock, file system, socket, process, thread or environment variable; `clippy.toml` denies them, and the project checks build and lint the crate for wasm32. The guard sees direct calls only, not what a dependency does.
-- Public enums that may grow are `#[non_exhaustive]`. Error messages never carry secrets; each module specification states which values its errors carry. The `resilience`, `secrets` and `uri` errors derive `thiserror`; the `encoding`, `ids`, `testing` and `version` errors are hand-written (`Display` and `std::error::Error`), `clock` and `digest` have no error type, and none of `clock`, `digest`, `encoding`, `ids`, `testing` and `version` enables `thiserror`.
+- Public enums that may grow are `#[non_exhaustive]`. Error messages never carry secrets; each module specification states which values its errors carry. The `resilience`, `secrets` and `uri` errors derive `thiserror`; the `canonical-json`, `encoding`, `ids`, `testing` and `version` errors are hand-written (`Display` and `std::error::Error`), `clock` and `digest` have no error type, and none of `canonical-json`, `clock`, `digest`, `encoding`, `ids`, `testing` and `version` enables `thiserror`.
 - Placement rule: a primitive or protocol codec is a feature of this crate when it is pure and sans-io and builds for `wasm32-unknown-unknown`. Anything that needs the operating system (the system clock, files, TLS, OS entropy, sockets, threads) belongs to `pawells-core-native`, which depends on this crate and never the reverse.
 
 ## Output
@@ -37,7 +38,7 @@ The crate records no telemetry and prints nothing (`#![cfg_attr(not(test), deny(
 ## Design notes
 
 - Small primitives are duplicated on purpose: hex digit handling (`ids::id128`, `encoding::hex`), xorshift and SplitMix generators (`resilience::backoff`, `testing::rng`, `ids::entropy` and some tests). Modules never depend on one another and each feature builds alone, so a shared private module would be dead code under most feature sets.
-- `uri` and `resilience` share behaviour with the TypeScript package `@pawells/core`. `tests/uri_vectors.rs` and `tests/resilience_vectors.rs` run the cases in `testdata/vectors/` at the repository root, which that package's tests run too. The files are read at run time, so building the crate does not need them.
+- `canonical-json`, `clock`, `digest`, `resilience`, `uri` and `version` share behaviour with the TypeScript package `@pawells/core`. Their `tests/*_vectors.rs` run the cases in `testdata/vectors/` at the repository root, which that package's tests run too. The files are read at run time, so building the crate does not need them.
 
 ## Module specifications
 
@@ -49,6 +50,7 @@ The crate records no telemetry and prints nothing (`#![cfg_attr(not(test), deny(
 - `clock`: [`docs/clock/SPEC.md`](docs/clock/SPEC.md)
 - `digest`: [`docs/digest/SPEC.md`](docs/digest/SPEC.md)
 - `encoding`: [`docs/encoding/SPEC.md`](docs/encoding/SPEC.md)
+- `canonical-json`: [`docs/canonical-json/SPEC.md`](docs/canonical-json/SPEC.md)
 - `ids`: [`docs/ids/SPEC.md`](docs/ids/SPEC.md)
 - `testing`: [`docs/testing/SPEC.md`](docs/testing/SPEC.md)
 - `version`: specified below.
@@ -92,4 +94,4 @@ pub enum VersionError { Empty, TooLong, Whitespace, InvalidVersion, InvalidRequi
 - Leading zeros in numeric fields, missing fields (`1.0`), a `v` prefix and empty identifiers are rejected.
 - `VersionError` is `Copy`, hand-written (`Display` and `std::error::Error`), carries no value, and `Display` and `Debug` never echo the input.
 - Consumers that must forbid pre-release or build metadata check `VersionParts::pre` and `build` after `parse`.
-- Tests: `tests/version.rs` (precedence chain, build metadata, requirement table, pre-release rules, rejection tables, value-free errors).
+- Tests: `tests/version.rs` (precedence chain, build metadata, requirement table, pre-release rules, rejection tables, value-free errors) and `tests/version_vectors.rs` (the cases shared with TypeScript).

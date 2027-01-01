@@ -355,7 +355,7 @@ Utilities for cloning, diffing, picking, merging, hashing, and filtering plain o
 | `ObjectSetPropertyByPath<T>(obj, path, value)`         | function  | Sets a nested property by dot-notation path, creating intermediate objects as needed. Never throws: unsafe paths and properties that cannot be written are left alone.                 |
 | `ObjectSortKeys<T>(object, options?)` | function | Returns a copy of `object` with keys sorted; `numeric: true` sorts keys that start with a number by that number, ahead of the others. Symbol keys are kept. |
 | `IObjectSortKeysOptions` | interface | `{ numeric?: boolean }` |
-| `StableStringify(value, options?)` | function | JSON text with object keys sorted, so equal content gives equal text. Cycles, also through `toJSON`, become `circularPlaceholder` (`'[Circular]'`). Returns `undefined` and throws for `BigInt` where `JSON.stringify` would. |
+| `StableStringify(value, options?)` | function | JSON text with object keys sorted, so equal content gives equal text. Data that came from JSON gives canonical JSON (RFC 8785), the same text as `canonical_json` of the Rust crate `pawells-core`, which refuses integers beyond `Number.MAX_SAFE_INTEGER`. Cycles, also through `toJSON`, become `circularPlaceholder` (`'[Circular]'`). Returns `undefined` and throws for `BigInt` where `JSON.stringify` would. |
 | `IStableStringifyOptions` | interface | `{ circularPlaceholder?: string }` |
 | `ObjectToKeyValuePairs<T>(obj)`                        | function  | Converts a `Record<string, T>` to `[key, value]` pairs.                                               |
 | `SanitizePropertyKey(key)`                             | function  | Returns the trimmed key, or `undefined` if the key is dangerous before or after trimming. |

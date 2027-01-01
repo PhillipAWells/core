@@ -8,12 +8,13 @@ publish.workspace = true
 repository.workspace = true
 description = "Small, dependency-light building blocks, each behind a Cargo feature."
 # These tests read the shared vectors, which are outside the crate.
-exclude = ["tests/resilience_vectors.rs", "tests/uri_vectors.rs"]
+exclude = ["tests/*_vectors.rs", "tests/vectors"]
 
 [features]
 # Every module is opt-in: nothing is compiled unless a feature asks for it.
 bson = ["dep:thiserror"]
 bson-serde = ["bson", "dep:serde"]
+canonical-json = []
 clock = []
 digest = []
 encoding = []
