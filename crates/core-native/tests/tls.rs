@@ -14,8 +14,9 @@ use pawells_core_native::tls::{
     client_config_with_pem_file, native_root_store, native_root_store_report, pem_root_store,
     pem_root_store_file, server_config,
 };
-use rustls::pki_types::ServerName;
-use rustls::{ClientConnection, ServerConnection};
+use rustls::pki_types::pem::PemObject;
+use rustls::pki_types::{CertificateDer, PrivateKeyDer, ServerName};
+use rustls::{ClientConfig, ClientConnection, NamedGroup, ServerConfig, ServerConnection};
 
 const CA: &[u8] = include_bytes!("fixtures/ca.pem");
 const OTHER_CA: &[u8] = include_bytes!("fixtures/other-ca.pem");
@@ -74,6 +75,52 @@ fn handshake_succeeds_with_generated_ca() {
     handshake(&mut client, &mut server).unwrap();
     assert!(!client.is_handshaking());
     assert!(!server.is_handshaking());
+}
+
+#[test]
+fn handshake_uses_a_post_quantum_key_exchange() {
+    let (mut client, mut server) = connect(CA, "localhost");
+    handshake(&mut client, &mut server).unwrap();
+    let group = client.negotiated_key_exchange_group().unwrap().name();
+    assert_eq!(group, NamedGroup::X25519MLKEM768);
+}
+
+#[test]
+fn either_end_falls_back_for_a_peer_without_post_quantum_groups() {
+    let classical = || {
+        let mut provider = rustls::crypto::aws_lc_rs::default_provider();
+        provider
+            .kx_groups
+            .retain(|group| group.name() == NamedGroup::X25519);
+        Arc::new(provider)
+    };
+    let name = || ServerName::try_from("localhost").unwrap();
+
+    let client_cfg = ClientConfig::builder_with_provider(classical())
+        .with_safe_default_protocol_versions()
+        .unwrap()
+        .with_root_certificates(pem_root_store(CA).unwrap())
+        .with_no_client_auth();
+    let mut client = ClientConnection::new(Arc::new(client_cfg), name()).unwrap();
+    let (_, mut server) = connect(CA, "localhost");
+    handshake(&mut client, &mut server).unwrap();
+    let group = client.negotiated_key_exchange_group().unwrap().name();
+    assert_eq!(group, NamedGroup::X25519);
+
+    let chain = CertificateDer::pem_slice_iter(SERVER_CERT)
+        .collect::<Result<Vec<_>, _>>()
+        .unwrap();
+    let server_cfg = ServerConfig::builder_with_provider(classical())
+        .with_safe_default_protocol_versions()
+        .unwrap()
+        .with_no_client_auth()
+        .with_single_cert(chain, PrivateKeyDer::from_pem_slice(SERVER_KEY).unwrap())
+        .unwrap();
+    let mut server = ServerConnection::new(Arc::new(server_cfg)).unwrap();
+    let (mut client, _) = connect(CA, "localhost");
+    handshake(&mut client, &mut server).unwrap();
+    let group = client.negotiated_key_exchange_group().unwrap().name();
+    assert_eq!(group, NamedGroup::X25519);
 }
 
 #[test]

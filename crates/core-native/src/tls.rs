@@ -1,4 +1,7 @@
-//! rustls configuration builders with the `ring` crypto provider.
+//! rustls configuration builders with the `aws-lc-rs` crypto provider.
+//!
+//! Both ends prefer a hybrid post-quantum key exchange (X25519MLKEM768) in TLS 1.3 and fall back to
+//! a classical one with a peer that does not support it.
 //!
 //! The builders return rustls types (`RootCertStore`, `ClientConfig`, `ServerConfig`), so callers
 //! must use the same rustls major version as this crate.
@@ -215,11 +218,8 @@ fn client_config_from_roots(roots: RootCertStore) -> Result<ClientConfig, TlsErr
         .with_no_client_auth())
 }
 
-// rustls deprecates its `ring` provider because it has no post-quantum key exchange. It stays
-// while the workspace builds rustls with `ring` only.
-#[allow(deprecated)]
 fn provider() -> Arc<rustls::crypto::CryptoProvider> {
-    Arc::new(rustls::crypto::ring::default_provider())
+    Arc::new(rustls::crypto::aws_lc_rs::default_provider())
 }
 
 fn parse_certs(pem: &[u8]) -> Result<Vec<CertificateDer<'static>>, TlsError> {
