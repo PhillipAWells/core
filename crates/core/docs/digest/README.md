@@ -13,7 +13,7 @@ SHA-1 is not provided. The types do not wipe their state on drop, because the cr
 pawells-core = { version = "4.0.0-dev.2", registry = "pawells", features = ["digest"] }
 ```
 
-`pawells` is the registry set up as in the [crate README](../../README.md#usage). `4.0.0-dev.2` is the next dev build and is not published yet.
+`pawells` is the registry set up as in the [crate README](../../README.md#usage).
 
 ```rust
 use pawells_core::digest::{HmacSha256, Sha256, ct_eq, hmac_sha256, sha256};

@@ -17,13 +17,13 @@ Foundational Rust crates and npm packages.
 | `pawells-core-native` | [`crates/core-native`](crates/core-native/README.md) | Rust crate. Operating-system adapters for `pawells-core` (clock, entropy, TLS, HTTP client, files), each behind a Cargo feature. |
 | `@pawells/core` | [`packages/core`](packages/core/README.md) | npm package. General-purpose TypeScript utilities (ESM, Node 22 or later). |
 
-All packages in this repository share one version. There is no stable release yet; only dev builds are planned for now.
+All packages in this repository share one version. There is no stable release yet, only dev builds.
 
 ## Installation
 
 ### npm package
 
-`@pawells/core` is not published yet. Once a dev build is published, install it from the `dev` dist-tag:
+Install the dev build. Without `@dev` you get an empty placeholder until the first release.
 
 ```sh
 npm install @pawells/core@dev
@@ -47,7 +47,7 @@ pawells-core = { version = "4.0.0-dev.2", registry = "pawells", features = ["sec
 pawells-core-native = { version = "4.0.0-dev.2", registry = "pawells", features = ["http-client", "tls"] }
 ```
 
-`4.0.0-dev.2` is the next dev build and is not published yet. Cargo matches a pre-release only when the requirement names one.
+The requirement accepts later dev builds and releases of the same major version too. Cargo matches a pre-release only when the requirement names one.
 
 Always use the same version for both crates: `pawells-core-native` requires exactly its own version of `pawells-core`.
 

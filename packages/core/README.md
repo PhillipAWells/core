@@ -26,7 +26,7 @@ The package is ESM-only, supports Node.js 22 and later, also runs in browsers an
 
 ## Installation
 
-`@pawells/core` is not published yet. Once a dev build is published, install it from the `dev` dist-tag:
+Install the dev build. Without `@dev` you get an empty placeholder until the first release.
 
 ```bash
 npm install @pawells/core@dev
@@ -36,7 +36,7 @@ yarn add @pawells/core@dev
 
 ## Upgrading from @pawells/typescript-common (3.x)
 
-`@pawells/core` is the new name of `@pawells/typescript-common`. Once a dev build is published, replace the dependency:
+`@pawells/core` is the new name of `@pawells/typescript-common`. Replace the dependency:
 
 ```bash
 npm uninstall @pawells/typescript-common

@@ -13,7 +13,7 @@
 pawells-core = { version = "4.0.0-dev.2", registry = "pawells", features = ["clock"] }
 ```
 
-`pawells` is the registry set up as in the [crate README](../../README.md#usage). `4.0.0-dev.2` is the next dev build and is not published yet.
+`pawells` is the registry set up as in the [crate README](../../README.md#usage).
 
 ```rust
 use std::time::Duration;

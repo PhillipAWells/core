@@ -47,7 +47,7 @@ Enable it in the dependency entry:
 pawells-core = { version = "4.0.0-dev.2", registry = "pawells", features = ["bson-serde"] }
 ```
 
-`pawells` is the registry set up as in the [crate README](../../README.md#usage). `4.0.0-dev.2` is the next dev build and is not published yet. Deriving `Serialize` and `Deserialize`, as the example below does, also needs your own `serde` dependency with its `derive` feature.
+`pawells` is the registry set up as in the [crate README](../../README.md#usage). Deriving `Serialize` and `Deserialize`, as the example below does, also needs your own `serde` dependency with its `derive` feature.
 
 `to_vec`, `to_document` and `to_value` serialize any `Serialize` type; `from_slice` deserializes straight from the bytes, validating while it reads and borrowing `&str` and `&[u8]` fields from the input; `from_value` and `from_document` read from a tree. The encoder still produces the one canonical form, so struct field order and `HashMap` iteration order never reach the output.
 

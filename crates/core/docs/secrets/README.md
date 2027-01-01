@@ -15,7 +15,7 @@ Add the crate from the `pawells` registry:
 pawells-core = { version = "4.0.0-dev.2", registry = "pawells", features = ["secrets"] }
 ```
 
-`pawells` is the registry set up as in the [crate README](../../README.md#usage). `4.0.0-dev.2` is the next dev build and is not published yet.
+`pawells` is the registry set up as in the [crate README](../../README.md#usage).
 
 ```rust
 use pawells_core::secrets::{StorePolicy, is_safe_to_store, redact_object, redact_string, scan};
