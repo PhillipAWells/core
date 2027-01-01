@@ -36,7 +36,7 @@ yarn add @pawells/core@dev
 
 ## Upgrading from @pawells/typescript-common (3.x)
 
-`@pawells/core` is the new name of `@pawells/typescript-common`. Replace the dependency:
+`@pawells/core` is the new name of `@pawells/typescript-common`. Once a dev build is published, replace the dependency:
 
 ```bash
 npm uninstall @pawells/typescript-common
@@ -82,7 +82,7 @@ Every 3.1.1 export is still there, and there are many new ones. These behaviours
 
 **Objects**
 
-- `ObjectEquals` compares maps, sets, typed arrays, array buffers and boxed primitives by content, and errors by name, message and cause. Values of different kinds or classes are unequal, as are two different `WeakMap`, `WeakSet` or `Promise` instances. It handles cycles. This also affects `ArrayDifference`, `ArrayIntersection`, `ObjectDiff` and deep filtering.
+- `ObjectEquals` compares maps, sets, typed arrays, array buffers, boxed primitives, `URL`, `URLSearchParams` and `Headers` by content, and errors by name, message and cause. Values of different kinds or classes are unequal, as are two different `WeakMap`, `WeakSet`, `WeakRef` or `Promise` instances. It handles cycles. This also affects `ArrayDifference`, `ArrayIntersection`, `ObjectDiff` and deep filtering.
 - `ObjectFilter` matches own properties only, not inherited members or class getters; a filter with an unsafe key matches nothing; and a `Date`, `Map`, `Set` or `RegExp` is compared by content instead of matching any object.
 - `ObjectMerge` merges only plain objects and arrays, and at the top level a plain object into an instance of your own class, which keeps its class. Everything else is taken whole from the source. A plain object or array no longer merges into the other kind; two arrays are concatenated.
 - `ObjectMerge` drops dangerous keys at every depth and returns copies: the result shares no plain object or array with the target or the source.
@@ -338,7 +338,7 @@ Utilities for cloning, diffing, picking, merging, hashing, and filtering plain o
 | `IsPropertyPathSafe(path)`                             | function  | Returns `true` if every segment of a dot-notation path is safe.                                       |
 | `ObjectClone<T>(obj)`                                  | function  | Deep-clones primitives, arrays, dates and plain objects, dropping dangerous and symbol keys. Throws on circular references and other object types. |
 | `ObjectDiff(a, b)`                                     | function  | Returns an `IObjectDiffResult` describing added, removed, and changed keys.                           |
-| `ObjectEquals(a, b)`                                   | function  | Deep equality by kind, including dates, regular expressions, maps, sets, typed arrays, array buffers and errors. Handles cycles; different classes are unequal. |
+| `ObjectEquals(a, b)`                                   | function  | Deep equality by kind, including dates, regular expressions, maps, sets, typed arrays, array buffers, URLs, headers and errors. Handles cycles; different classes are unequal. |
 | `ObjectFilter<T>(object, filter, options?)`            | function  | Returns `true` if `object` matches all key/value pairs in `filter`.                                   |
 | `ObjectFilterCached<T>(options?)`                      | function  | Returns a filter function that caches results by the content of the filter and object; functions are told apart by identity. Cycles, class instances and accessors are not cached. |
 | `ObjectFlatten(obj, separator?, options?)` | function | Flattens a nested object to dot-notation keys, leaving out unsafe keys. `maxDepth` limits the levels; `onCollision: 'throw'` rejects two paths with the same key. Circular input throws `ObjectUtilsError` (`CIRCULAR_REFERENCE`). |

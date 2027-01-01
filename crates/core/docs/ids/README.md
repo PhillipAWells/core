@@ -55,9 +55,9 @@ assert!(PluginId::new("Image").is_err());
 
 | Item | Description |
 |---|---|
-| `Id128` | 16 bytes; `from_bytes`, `as_bytes`, `to_u128`, `to_hex`, `parse_hex` (lowercase only); `From<[u8;16]>`, `From<u128>`. |
-| `Uuid`, `UuidVariant` | `parse` (hyphenated or 32 digits, either case), `parse_simple` (32 lowercase), `parse_rfc9562` and `parse_simple_rfc9562` (strict: not nil, variant `10xx`, version 1 to 8), `try_from_id128` (same checks), `simple`, `Display` (hyphenated), `version`, `variant`, `v4(&dyn Entropy)`, `try_v4(&dyn CryptoEntropy)`, `NIL`. |
-| `TimeOrderedId` | 48-bit Unix ms + 80 random bits; `new`, `from_parts`, `unix_ms`, `to_hex`, `parse`, `parse_hex`; `Display` is 26 lowercase base-32 characters. Sorts by time. |
+| `Id128` | 16 bytes; `from_bytes`, `as_bytes`, `to_bytes`, `to_u128`, `to_hex`, `parse_hex` (lowercase only); `From<[u8;16]>`, `From<u128>`. |
+| `Uuid`, `UuidVariant` | `parse` (hyphenated or 32 digits, either case), `parse_simple` (32 lowercase), `parse_rfc9562` and `parse_simple_rfc9562` (strict: not nil, variant `10xx`, version 1 to 8), `try_from_id128` (same checks), `from_id128`, `from_bytes`, `as_id128`, `as_bytes`, `simple`, `Display` (hyphenated), `version`, `variant`, `v4(&dyn Entropy)`, `try_v4(&dyn CryptoEntropy)`, `NIL`. |
+| `TimeOrderedId` | 48-bit Unix ms + 80 random bits; `new`, `from_parts`, `from_id128`, `as_id128`, `unix_ms`, `to_hex`, `parse`, `parse_hex`; `Display` is 26 lowercase base-32 characters. Sorts by time. |
 | `Entropy`, `SeededEntropy` | `fill(&self, &mut [u8])`, the fallible `try_fill` (default: `fill`, then `Ok`), `unit_f64`; SplitMix64 source for tests (not for secrets). No `Send + Sync` supertraits. |
 | `CryptoEntropy`, `EntropyError` | Marker for sources fit for keys, nonces and tokens (`SeededEntropy` is not one); the value-free error of `try_fill`. |
 | `SharedEntropy` | Marker trait `Entropy + Send + Sync` with a blanket impl; take `Arc<dyn SharedEntropy>` to share a source across threads. |

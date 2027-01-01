@@ -2,7 +2,7 @@
 
 ## Description
 
-`pawells_core::testing` is the shared test support: a minimal executor, a fixed-seed generator and property loop, secret-leak assertions and a contract-suite report, plus `ManualTimer` when `clock` and `resilience` are also enabled. It has no dependencies and builds for `wasm32-unknown-unknown`. Golden files and `TempDir` need a file system and are in the `testing` module of [`pawells-core-native`](../../../core-native/README.md). Its helpers panic on failure by design; use it from tests only. See [`SPEC.md`](./SPEC.md) for the contract.
+`pawells_core::testing` is the shared test support: a minimal executor, a fixed-seed generator and property loop, secret-leak assertions and a contract-suite report, plus `ManualTimer` when `clock` and `resilience` are also enabled. It has no dependencies and builds for `wasm32-unknown-unknown`. Golden files and `TempDir` need a file system and are in the `testing` module of [`pawells-core-native`](https://github.com/PhillipAWells/core/blob/main/crates/core-native/README.md). Its helpers panic on failure by design; use it from tests only. See [`SPEC.md`](./SPEC.md) for the contract.
 
 ## Usage
 
