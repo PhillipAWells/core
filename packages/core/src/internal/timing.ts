@@ -42,6 +42,15 @@ export function assertBackoff(
 	}
 }
 
+/**
+ * Milliseconds from an arbitrary start that changes of the system clock do not affect. Falls back to
+ * `Date.now` in a runtime without `performance`.
+ */
+export function monotonicNow(): number {
+	const { performance } = globalThis as { performance?: { now?: () => number } };
+	return typeof performance?.now === 'function' ? performance.now() : Date.now();
+}
+
 /** A pending call made by {@link startTimer}. */
 export interface ITimer {
 	/** The handle of the step now pending. */

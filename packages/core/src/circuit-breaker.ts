@@ -2,7 +2,7 @@ import type { TErrorMetadata } from './error/base-error.js';
 
 import { BaseError } from './error/base-error.js';
 import { assertPositiveCount } from './internal/assert-count.js';
-import { assertDelay } from './internal/timing.js';
+import { assertDelay, monotonicNow } from './internal/timing.js';
 
 /**
  * Circuit breaker state: `'closed'` (calls flow), `'open'` (calls rejected), `'halfOpen'` (probing).
@@ -74,7 +74,8 @@ async function unlessAborted<T>(fn: () => Promise<T>, signal: AbortSignal): Prom
 }
 
 /**
- * Closed / open / half-open circuit breaker. Time is read through `Date.now`.
+ * Closed / open / half-open circuit breaker. Time is read from
+ * `performance.now`, so changes of the system clock have no effect, or from `Date.now` where that is missing.
  *
  * - Closed: failures are counted; `failureThreshold` consecutive failures open the circuit. A success resets the count.
  * - Open: calls are rejected until `resetTimeoutMs` has elapsed, then the circuit is half-open.
@@ -123,7 +124,7 @@ export class CircuitBreaker {
 	 * Current state. Reading it transitions `open` to `halfOpen` once `resetTimeoutMs` has elapsed.
 	 */
 	public get State(): TCircuitState {
-		if (this.state === 'open' && Date.now() - this.openedAt >= this.resetTimeoutMs) {
+		if (this.state === 'open' && monotonicNow() - this.openedAt >= this.resetTimeoutMs) {
 			this.state = 'halfOpen';
 			this.successes = 0;
 			this.probes = 0;
@@ -236,7 +237,7 @@ export class CircuitBreaker {
 	private Open(): void {
 		this.generation++;
 		this.state = 'open';
-		this.openedAt = Date.now();
+		this.openedAt = monotonicNow();
 		this.failures = 0;
 		this.successes = 0;
 		this.probes = 0;
