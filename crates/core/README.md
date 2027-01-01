@@ -37,7 +37,7 @@ Then add the crate and name the features you need:
 pawells-core = { version = "4.0.0-dev.2", registry = "pawells", features = ["secrets", "uri"] }
 ```
 
-`4.0.0-dev.2` is the next dev build and is not published yet.
+The requirement accepts later dev builds and releases of the same major version too. Cargo matches a pre-release only when the requirement names one.
 
 ```rust,ignore
 use pawells_core::secrets::redact_string;
