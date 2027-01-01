@@ -38,4 +38,4 @@ pub fn ct_eq(a: &[u8], b: &[u8]) -> bool;
 
 ## Test vectors
 
-FIPS 180-4 / NIST examples (empty, `abc`, the 448-bit and 896-bit messages, one million `a`) and RFC 4231 section 4 test cases 1 to 7 (including the 131-byte keys) are stored in `tests/digest.rs`; no other library is used as an oracle.
+FIPS 180-4 / NIST examples (empty, `abc`, the 448-bit and 896-bit messages, one million `a`) and RFC 4231 section 4 test cases 1 to 7 (including the 131-byte keys) are stored in `tests/digest.rs`; no other library is used as an oracle. `tests/digest_vectors.rs` runs the cases in `testdata/vectors/sha256.json` at the repository root, which the TypeScript package runs too.
