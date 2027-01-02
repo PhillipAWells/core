@@ -1,0 +1,64 @@
+# Typed-layer error vectors. Columns (tab separated): name, target type, input, kind, line:column, path.
+# input escapes: \n \t \\ . kind: a DataKind tag or `yaml` (the error equals the YamlError of `parse`).
+# line:column is `-` when the error has no location. path: `/`-joined segments, `[n]` for indices, `.` for the root.
+# Targets are defined in tests/yaml_serde_errors.rs. Contract: docs/spec-serde.md R320 to R325.
+leaf-string-into-int	pair	a: x\nb: y\n	type_mismatch	1:4	a
+leaf-seq-into-string	pair	a: 1\nb: [1]\n	type_mismatch	2:4	b
+leaf-negative-into-unsigned	pair	a: -1\nb: y\n	invalid_value	1:4	a
+leaf-too-large	pair	a: 5000000000\nb: y\n	invalid_value	1:4	a
+root-u8-out-of-range	u8	300\n	invalid_value	1:1	.
+root-u8-text	u8	x\n	type_mismatch	1:1	.
+root-bool-strict	bool	yes\n	type_mismatch	1:1	.
+root-unit-text	unit	x\n	type_mismatch	1:1	.
+root-f64-text	f64	x\n	type_mismatch	1:1	.
+root-f64-quoted-int	f64	"1"\n	type_mismatch	1:1	.
+root-u128	u128	1\n	unsupported	1:1	.
+root-char-two	char	ab\n	invalid_value	1:1	.
+root-string-from-seq	string	[a]\n	type_mismatch	1:1	.
+root-string-from-map	string	{a: 1}\n	type_mismatch	1:1	.
+root-string-from-tagged	string	!foo bar\n	type_mismatch	1:6	.
+root-vec-from-map	vec	a: 1\n	type_mismatch	1:1	.
+seq-item-leaf	vec	[1, 2, x]\n	type_mismatch	1:8	[2]
+nested-seq-map-seq	outer	items:\n  - n: 1\n  - n: oops\nm: {}\n	type_mismatch	3:8	items/[1]/n
+nested-map-map	outer	items: []\nm:\n  k:\n    n: 999\n	invalid_value	4:8	m/k/n
+nested-block-seq-of-seq	nested	rows:\n  - [1, 2]\n  - [3, x]\n	type_mismatch	3:9	rows/[1]/[1]
+missing-root	pair	a: 1\n	missing_field	1:1	.
+missing-empty-map	pair	{}\n	missing_field	1:1	.
+missing-nested	outer	items:\n  - {}\nm: {}\n	missing_field	2:5	items/[0]
+missing-outer-field	outer	items: []\n	missing_field	1:1	.
+unknown-field	deny	a: 1\nz: 2\n	unknown_field	2:4	z
+unknown-field-nested	denyouter	inner:\n  a: 1\n  extra: 2\n	unknown_field	3:10	inner/extra
+unknown-field-quoted	deny	a: 1\n"z z": 2\n	unknown_field	2:8	z z
+tuple-too-short	tuple	[1]\n	invalid_length	1:1	.
+tuple-too-long	tuple	[1, a, 3]\n	invalid_length	1:1	.
+tuple-item-type	tuple	[a, b]\n	type_mismatch	1:2	[0]
+tuple-from-map	tuple	x: 1\n	type_mismatch	1:1	.
+enum-unknown-variant	enum	Bogus\n	unknown_variant	1:1	.
+enum-unknown-variant-map	enum	Bogus: 1\n	unknown_variant	1:8	Bogus
+enum-two-entries	enum	{New: 1, Unit: ~}\n	invalid_length	1:1	.
+enum-empty-map	enum	{}\n	invalid_length	1:1	.
+enum-unit-with-payload	enum	Unit: 1\n	type_mismatch	1:7	Unit
+enum-newtype-payload	enum	New: x\n	type_mismatch	1:6	New
+enum-tuple-short	enum	Tup: [1]\n	invalid_length	1:6	Tup
+enum-struct-range	enum	St: {x: 300}\n	invalid_value	1:9	St/x
+enum-struct-missing	enum	St: {}\n	missing_field	1:5	St
+enum-from-seq	enum	[1]\n	type_mismatch	1:1	.
+enum-tag-unknown	enum	!Bogus 1\n	unknown_variant	1:8	.
+enum-tag-payload	enum	!New x\n	type_mismatch	1:6	.
+alias-leaf	w	base: &a x\nn: *a\n	type_mismatch	2:4	n
+alias-in-seq	wlist	base: &a [1, bad]\nlist: *a\n	type_mismatch	2:7	list/[1]
+merge-source	w	d: &d {n: bad}\n<<: *d\n	type_mismatch	2:5	n
+complex-key-truncation	vmap	? [a]\n: bad\n	type_mismatch	1:1	.
+complex-key-as-string-key	map	? [a]\n: 1\n	type_mismatch	1:1	.
+int-key-bad	mapint	x: 1\n	type_mismatch	1:4	x
+option-inner	optpair	a: x\nb: y\n	type_mismatch	1:4	a
+custom-from-try-from	weird	7\n	custom	1:1	.
+yaml-syntax	value	a: [1\n	yaml	-	.
+yaml-duplicate-key	value	a: 1\na: 2\n	yaml	-	.
+yaml-undefined-alias	value	a: *z\n	yaml	-	.
+yaml-bad-merge	value	<<: 1\n	yaml	-	.
+yaml-two-documents	pair	a: 1\nb: x\n---\na: 2\nb: y\n	yaml	-	.
+yaml-no-document	pair		yaml	-	.
+yaml-depth-limit	value	[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[\n	yaml	-	.
+reserved-key	value	$pawells-yaml::tagged: 1\n	reserved_key	1:1	.
+reserved-key-nested	value	a:\n  $pawells-yaml::tagged: 1\n	reserved_key	1:1	.

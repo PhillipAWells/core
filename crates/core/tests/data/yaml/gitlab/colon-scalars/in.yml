@@ -1,0 +1,17 @@
+image: foo:1.2
+image2: registry.example.com:5000/team/app:v1.0.3
+url: https://example.com/a/b?x=1&y=2#frag
+key: value # comment
+key2: value#not-a-comment
+time: 12:30:45
+script:
+  - 'echo "a: b"'
+  - "echo \"a: b\""
+  - echo a:b
+  - curl -fsSL https://example.com/install.sh | bash
+  - echo "with # inside quotes" # real comment
+  - echo done
+quoted_key: 
+  "a: b": 1
+  'c d': 2
+colon_end: "ends with colon:"

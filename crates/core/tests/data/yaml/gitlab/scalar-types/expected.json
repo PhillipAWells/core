@@ -1,0 +1,32 @@
+[
+  {
+    "null_tilde": null,
+    "null_word": null,
+    "null_empty": null,
+    "bool_t": true,
+    "bool_f": false,
+    "int": 42,
+    "int_neg": -7,
+    "int_plus": 12,
+    "int_zero": 0,
+    "int_oct": 15,
+    "int_hex": 31,
+    "int_leading_zero": 10,
+    "float": 3.14,
+    "float_dot": 0.5,
+    "float_trail": 5.0,
+    "float_exp": 1000.0,
+    "inf": {"$float": "inf"},
+    "ninf": {"$float": "-inf"},
+    "nan": {"$float": "nan"},
+    "not_bin": "0b1",
+    "not_under": "1_000",
+    "not_yes": "yes",
+    "version": "1.2.3",
+    "str_quoted_int": "42",
+    "str_quoted_bool": "true",
+    "tagged_str": "42",
+    "big": 18446744073709551615,
+    "low": -9223372036854775808
+  }
+]

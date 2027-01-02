@@ -1,0 +1,14 @@
+[
+  {
+    "variables": {
+      "WIN_PATH": "C:\\Program Files\\Rust\\bin",
+      "UNC": "\\\\server\\share\\dir",
+      "SINGLE": "C:\\Users\\ci\\work"
+    },
+    "script": [
+      "copy C:\\a\\b.txt D:\\c\\",
+      "dir C:\\Windows",
+      "echo \"quoted\" \\ done"
+    ]
+  }
+]

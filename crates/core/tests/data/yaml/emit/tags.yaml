@@ -1,0 +1,23 @@
+- !reference x
+- !a%20b x
+- !x%21y x
+- !%25%2C%5B%5D%7B%7D x
+- !%C3%A9%0A x
+- !-#;/?:@&=+$_.~*'() x
+- !%21str x
+- !%3Cx%3E x
+- !tag:yaml.org%2C2002:str x
+- !!binary x
+- !!merge x
+- !!str2 x
+- !!str%20 x
+- !!%2573tr x
+- !!%21str x
+- !<tag:yaml.org,2002:> x
+- !<tag:example.com,2000:a> x
+- !<x:%41,[!]> x
+- !!binary []
+- !<x:y>
+  - a
+- !a%20b
+  a: x

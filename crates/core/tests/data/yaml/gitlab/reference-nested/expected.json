@@ -1,0 +1,89 @@
+[
+  {
+    ".a": {
+      "script": [
+        "echo a"
+      ]
+    },
+    ".b": {
+      "script": [
+        {
+          "$tag": "!reference",
+          "$value": [
+            ".a",
+            "script"
+          ]
+        },
+        "echo b"
+      ]
+    },
+    ".c": {
+      "before_script": [
+        {
+          "$tag": "!reference",
+          "$value": [
+            ".b",
+            "script"
+          ]
+        }
+      ],
+      "rules": [
+        {
+          "if": "$CI_COMMIT_BRANCH",
+          "when": "never"
+        },
+        {
+          "$tag": "!reference",
+          "$value": [
+            ".rules",
+            "common"
+          ]
+        }
+      ]
+    },
+    "job": {
+      "before_script": [
+        {
+          "$tag": "!reference",
+          "$value": [
+            ".c",
+            "before_script"
+          ]
+        }
+      ],
+      "script": [
+        [
+          {
+            "$tag": "!reference",
+            "$value": [
+              ".b",
+              "script"
+            ]
+          },
+          "echo flow"
+        ]
+      ],
+      "needs": [
+        {
+          "job": "other",
+          "artifacts": true
+        }
+      ],
+      "variables": {
+        "NESTED": {
+          "deep": {
+            "deeper": {
+              "$tag": "!reference",
+              "$value": [
+                ".c",
+                "rules",
+                0,
+                "if"
+              ]
+            }
+          }
+        }
+      }
+    }
+  }
+]

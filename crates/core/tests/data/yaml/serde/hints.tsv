@@ -1,0 +1,166 @@
+# Serde hint vectors. Columns (tab separated): name, target type, input, outcome.
+# outcome: ok:<Debug rendering of the target> | err:<DataKind name | Yaml>.
+# input escapes: backslash-n, backslash-t, double backslash. Contract: tests/yaml_serde_wire.rs (target dispatch by type name).
+bool-true	bool	true	ok:true
+bool-false	bool	false	ok:false
+bool-capital	bool	True	ok:true
+bool-upper	bool	FALSE	ok:false
+bool-quoted	bool	"true"	err:TypeMismatch
+bool-from-int	bool	1	err:TypeMismatch
+bool-from-yes	bool	yes	err:TypeMismatch
+bool-from-null	bool	~	err:TypeMismatch
+i64-plain	i64	42	ok:42
+i64-negative	i64	-7	ok:-7
+i64-plus	i64	+7	ok:7
+i64-hex	i64	0x1F	ok:31
+i64-octal	i64	0o17	ok:15
+i64-from-float	i64	1.5	err:TypeMismatch
+i64-from-string	i64	abc	err:TypeMismatch
+i64-quoted	i64	"5"	err:TypeMismatch
+i64-from-bool	i64	true	err:TypeMismatch
+i64-from-null	i64	~	err:TypeMismatch
+i64-min	i64	-9223372036854775808	ok:-9223372036854775808
+i64-over-u64	i64	18446744073709551616	err:Yaml
+u8-in-range	u8	255	ok:255
+u8-out-of-range	u8	300	err:InvalidValue
+u8-negative	u8	-1	err:InvalidValue
+i8-low	i8	-128	ok:-128
+i8-high	i8	128	err:InvalidValue
+u16-ok	u16	65535	ok:65535
+u16-over	u16	65536	err:InvalidValue
+u32-ok	u32	4294967295	ok:4294967295
+u64-max	u64	18446744073709551615	ok:18446744073709551615
+u64-negative	u64	-1	err:InvalidValue
+i32-over	i32	2147483648	err:InvalidValue
+i128-unsupported	i128	1	err:Unsupported
+u128-unsupported	u128	1	err:Unsupported
+f64-float	f64	1.5	ok:1.5
+f64-from-int	f64	5	ok:5.0
+f64-from-signed-int	f64	-3	ok:-3.0
+f64-from-plus-int	f64	+7	ok:7.0
+f64-inf	f64	.inf	ok:inf
+f64-neg-inf	f64	-.inf	ok:-inf
+f64-nan	f64	.nan	ok:NaN
+f64-exp	f64	1e3	ok:1000.0
+f64-hex-int	f64	0x1F	err:TypeMismatch
+f64-quoted	f64	"1.5"	err:TypeMismatch
+f64-string	f64	abc	err:TypeMismatch
+f64-from-bool	f64	true	err:TypeMismatch
+f32-ok	f32	0.5	ok:0.5
+char-one	char	a	ok:'a'
+char-unicode	char	"é"	ok:'é'
+char-two	char	ab	err:InvalidValue
+char-empty	char	""	err:InvalidValue
+char-from-int	char	1	ok:'1'
+string-plain	String	hello	ok:"hello"
+string-version	String	1.10	ok:"1.10"
+string-int-text	String	007	ok:"007"
+string-tilde	String	~	ok:"~"
+string-null	String	null	ok:"null"
+string-empty	String	---\n	ok:""
+string-true	String	true	ok:"true"
+string-quoted	String	"a b"	ok:"a b"
+string-single	String	'it''s'	ok:"it's"
+string-escape	String	"a\tb"	ok:"a\tb"
+string-literal	String	|\n  l1\n  l2\n	ok:"l1\nl2\n"
+string-folded	String	>\n  f1\n  f2\n	ok:"f1 f2\n"
+string-from-seq	String	[a]	err:TypeMismatch
+string-from-map	String	{a: 1}	err:TypeMismatch
+string-multiline-plain	String	a\n  b	ok:"a b"
+opt-null-tilde	Option<String>	~	ok:None
+opt-null-word	Option<String>	null	ok:None
+opt-empty	Option<String>	---\n	ok:None
+opt-quoted-tilde	Option<String>	"~"	ok:Some("~")
+opt-value	Option<String>	x	ok:Some("x")
+opt-int	Option<i64>	3	ok:Some(3)
+opt-bad-inner	Option<i64>	abc	err:TypeMismatch
+unit-null	()	~	ok:()
+unit-empty	()	---\n	ok:()
+unit-string	()	x	err:TypeMismatch
+unit-struct-null	UnitS	null	ok:UnitS
+unit-struct-bad	UnitS	1	err:TypeMismatch
+newtype-int	NewS	5	ok:NewS(5)
+newtype-bad	NewS	x	err:TypeMismatch
+vec-block	Vec<i64>	- 1\n- 2\n- 3\n	ok:[1, 2, 3]
+vec-flow	Vec<i64>	[1, 2, 3]	ok:[1, 2, 3]
+vec-empty	Vec<i64>	[]	ok:[]
+vec-bad-item	Vec<i64>	[1, x]	err:TypeMismatch
+vec-from-map	Vec<i64>	{a: 1}	err:TypeMismatch
+vec-from-scalar	Vec<i64>	5	err:TypeMismatch
+vec-strings-flow	Vec<String>	[a, "b c", 1.10]	ok:["a", "b c", "1.10"]
+bytes-seq	Vec<u8>	[1, 2, 255]	ok:[1, 2, 255]
+bytes-over	Vec<u8>	[1, 256]	err:InvalidValue
+bytes-binary-tag	Vec<u8>	!!binary AQID	err:TypeMismatch
+bytes-serde-bytes	Bytes	[7, 8]	ok:Bytes([7, 8])
+tuple-ok	(i64, String)	[1, a]	ok:(1, "a")
+tuple-short	(i64, String)	[1]	err:InvalidLength
+tuple-long	(i64, i64)	[1, 2, 3]	err:InvalidLength
+tuple-struct-ok	TupS	[1, 2]	ok:TupS(1, 2)
+tuple-struct-long	TupS	[1, 2, 3]	err:InvalidLength
+map-flow	BTreeMap<String, i64>	{a: 1, b: 2}	ok:{"a": 1, "b": 2}
+map-block	BTreeMap<String, i64>	a: 1\nb: 2\n	ok:{"a": 1, "b": 2}
+map-empty	BTreeMap<String, i64>	{}	ok:{}
+map-int-keys	BTreeMap<i64, String>	1: a\n2: b\n	ok:{1: "a", 2: "b"}
+map-int-key-text	BTreeMap<String, i64>	1: 5\n	ok:{"1": 5}
+map-bool-key-text	BTreeMap<String, i64>	true: 5\n	ok:{"true": 5}
+map-null-key-text	BTreeMap<String, i64>	~: 5\n	ok:{"~": 5}
+map-bad-value	BTreeMap<String, i64>	a: x\n	err:TypeMismatch
+map-from-seq	BTreeMap<String, i64>	[1]	err:TypeMismatch
+map-complex-key	BTreeMap<Vec<i64>, String>	? [1, 2]\n: v\n	ok:{[1, 2]: "v"}
+map-dup-key	BTreeMap<String, i64>	a: 1\na: 2\n	err:Yaml
+map-anchor-alias	BTreeMap<String, Vec<i64>>	a: &x [1, 2]\nb: *x\n	ok:{"a": [1, 2], "b": [1, 2]}
+map-merge	MM	x: &x {a: 1, b: 2}\ny:\n  <<: *x\n  c: 3\n	ok:{"x": {"a": 1, "b": 2}, "y": {"a": 1, "b": 2, "c": 3}}
+map-merge-explicit-wins	MM	x: &x {a: 1}\ny:\n  a: 9\n  <<: *x\n	ok:{"x": {"a": 1}, "y": {"a": 9}}
+map-merge-seq	MM	p: &p {a: 1}\nq: &q {a: 2, b: 3}\ny:\n  <<: [*p, *q]\n	ok:{"p": {"a": 1}, "q": {"a": 2, "b": 3}, "y": {"a": 1, "b": 3}}
+map-merge-bad	MM	y:\n  <<: 5\n	err:Yaml
+struct-basic	S	a: 1\nb: x\n	ok:S { a: 1, b: "x" }
+struct-flow	S	{a: 1, b: x}	ok:S { a: 1, b: "x" }
+struct-order	S	b: x\na: 1\n	ok:S { a: 1, b: "x" }
+struct-missing	S	a: 1\n	err:MissingField
+struct-unknown-ignored	S	a: 1\nb: x\nc: 3\n	ok:S { a: 1, b: "x" }
+struct-deny-unknown	Deny	a: 1\nc: 3\n	err:UnknownField
+struct-deny-ok	Deny	a: 1\n	ok:Deny { a: 1 }
+struct-not-map	S	[1, 2]	err:TypeMismatch
+struct-default	Dflt	a: 1\n	ok:Dflt { a: 1, b: 7 }
+struct-rename	Ren	new-name: 3\n	ok:Ren { old: 3 }
+struct-alias	Ali	other: 3\n	ok:Ali { f: 3 }
+struct-opt-missing	OptS	{}	ok:OptS { a: None }
+struct-opt-empty	OptS	a:\n	ok:OptS { a: None }
+struct-opt-quoted-tilde	OptS	a: "~"\n	ok:OptS { a: Some("~") }
+struct-int-key-field	S	1: x\na: 1\nb: y\n	ok:S { a: 1, b: "y" }
+struct-skip-ser	Skip	a: 1\n	ok:Skip { a: 1, b: None }
+enum-unit-scalar	E	Unit	ok:Unit
+enum-unit-quoted	E	"Unit"	ok:Unit
+enum-unit-unknown	E	Nope	err:UnknownVariant
+enum-newtype-map	E	New: 5	ok:New(5)
+enum-newtype-block	E	New: 5\n	ok:New(5)
+enum-tuple-map	E	Tup: [1, 2]	ok:Tup(1, 2)
+enum-tuple-short	E	Tup: [1]	err:InvalidLength
+enum-struct-map	E	St: {x: 3}	ok:St { x: 3 }
+enum-struct-block	E	St:\n  x: 3\n	ok:St { x: 3 }
+enum-unit-payload-null	E	Unit: ~	ok:Unit
+enum-unit-payload-bad	E	Unit: 1	err:TypeMismatch
+enum-two-entries	E	{New: 1, Unit: ~}	err:InvalidLength
+enum-empty-map	E	{}	err:InvalidLength
+enum-from-seq	E	[Unit]	err:TypeMismatch
+enum-from-int	E	5	err:UnknownVariant
+enum-tag-newtype	E	!New 5	err:TypeMismatch
+enum-tag-unit	E	!Unit ~	err:TypeMismatch
+enum-tag-tuple	E	!Tup [1, 2]	ok:Tup(1, 2)
+enum-tag-struct	E	!St {x: 4}	ok:St { x: 4 }
+enum-tag-unknown	E	!Nope 1	err:UnknownVariant
+enum-tag-core	E	!!str Unit	ok:Unit
+enum-tag-uri	E	!<tag:x.y,2020:New> 5	err:TypeMismatch
+tagged-into-string	String	!x foo	err:TypeMismatch
+tagged-into-int	i64	!x 5	err:TypeMismatch
+tagged-into-seq	Vec<i64>	!x [1]	err:TypeMismatch
+core-tag-str	String	!!str 5	ok:"5"
+core-tag-int	i64	!!int 5	ok:5
+core-tag-int-string	String	!!int 5	ok:"5"
+reserved-key	BTreeMap<String, i64>	$pawells-yaml::tagged: 1\n	err:ReservedKey
+dollar-key-ok	BTreeMap<String, i64>	$VAR: 1\n	ok:{"$VAR": 1}
+multi-doc-one	i64	1\n---\n2\n	err:Yaml
+empty-doc-into-opt	Option<i64>	---\n	ok:None
+enum-tag-string-payload	ES	!Name x	ok:Name("x")
+enum-tag-seq-payload	ES	!Name [x]	err:TypeMismatch
+enum-map-string-payload	ES	Name: x	ok:Name("x")

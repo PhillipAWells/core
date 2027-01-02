@@ -1,0 +1,28 @@
+null_tilde: ~
+null_word: null
+null_empty:
+bool_t: true
+bool_f: False
+int: 42
+int_neg: -7
+int_plus: +12
+int_zero: 0
+int_oct: 0o17
+int_hex: 0x1F
+int_leading_zero: 010
+float: 3.14
+float_dot: .5
+float_trail: 5.
+float_exp: 1e3
+inf: .inf
+ninf: -.INF
+nan: .NaN
+not_bin: 0b1
+not_under: 1_000
+not_yes: yes
+version: 1.2.3
+str_quoted_int: "42"
+str_quoted_bool: 'true'
+tagged_str: !!str 42
+big: 18446744073709551615
+low: -9223372036854775808

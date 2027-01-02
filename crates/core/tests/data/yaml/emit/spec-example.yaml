@@ -1,0 +1,21 @@
+name: demo
+ports:
+  - 80
+  - 443
+steps:
+  - name: build
+    script: |-
+      echo one
+      echo two
+  - - 1
+    - 2
+? - complex
+  - key
+: first: 1
+  second: {}
+ref: !reference
+  - .base
+  - script
+list:
+  - !set
+    a: null

@@ -1,0 +1,12 @@
+[
+  {
+    "description": "this plain scalar continues on the next line and a third line",
+    "paragraphs": "first line\nafter blank line",
+    "list": [
+      "item that spans two lines",
+      "single",
+      "a longer item with continuation"
+    ],
+    "key": "value"
+  }
+]

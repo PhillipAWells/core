@@ -1,0 +1,19 @@
+rules:
+  - if: $CI_COMMIT_BRANCH
+script:
+  - >
+    cargo test
+    --workspace
+    --all-features
+  - >-
+    cargo clippy
+    --all-targets
+
+  - >
+    a
+
+    b
+  - |
+    literal
+    kept
+  - plain

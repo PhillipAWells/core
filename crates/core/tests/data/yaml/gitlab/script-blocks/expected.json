@@ -1,0 +1,15 @@
+[
+  {
+    "job": {
+      "script": [
+        "# a comment line inside the block is content\necho \"key: value\"\necho \"$VAR and ${OTHER:-x}\"\nif [ -n \"$X\" ]; then\n  echo \"indented # not a comment\"\nfi\n",
+        "first part second part: with colon\nnew paragraph $VAR",
+        "no trailing newline",
+        "keep trailing\n\n",
+        "folded clip here\n",
+        "echo after"
+      ],
+      "after_script": "last: block\n# still content\n"
+    }
+  }
+]

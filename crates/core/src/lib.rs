@@ -19,6 +19,7 @@
 //! | `testing` | `pawells_core::testing` | `block_on`, seeded generator, golden files, sentinel assertions and `ContractReport`; with `clock` and `resilience` also `ManualTimer`. |
 //! | `uri` | `pawells_core::uri` | Policy-checked URI and URL parsing. |
 //! | `version` | `pawells_core::version` | Semantic version and requirement parsing, matching and precedence. |
+//! | `yaml` | `pawells_core::yaml` | A strict YAML 1.2 parser with a lossless syntax tree, and an emitter; `yaml-serde` adds `serde` support. |
 //!
 //! No feature is on by default. Apart from `resilience` on `clock`, the modules do not depend on one another; `digest` and `encoding` share two hex helpers only when both
 //! are enabled, `resilience` enables `clock` (its circuit breaker reads a `Clock`), and `testing` adds
@@ -68,6 +69,8 @@ pub mod testing;
 pub mod uri;
 #[cfg(feature = "version")]
 pub mod version;
+#[cfg(feature = "yaml")]
+pub mod yaml;
 
 /// Compiles and runs the fenced `rust` blocks of `README.md` under `cargo test --doc`.
 #[cfg(doctest)]

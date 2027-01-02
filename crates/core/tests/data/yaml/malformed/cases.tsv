@@ -1,0 +1,124 @@
+# Malformed and boundary inputs. Columns (tab separated): name, mode, outcome, at, input.
+# mode: parse | lastwins | one | bytes. outcome: ok | Variant:Kind. at: line:column or -.
+# input escapes: \n \t \r \\ \xNN (raw byte) \u{HEX}. Contract: tests/yaml_malformed.rs.
+ok-plain	parse	ok	-	a: 1\n
+ok-tab-separation	parse	ok	-	a:\t1\n
+ok-bom-start	parse	ok	-	\u{feff}a: 1\n
+ok-no-final-newline	parse	ok	-	a: 1
+ok-int-max-u64	parse	ok	-	a: 18446744073709551615\n
+ok-int-min-i64	parse	ok	-	a: -9223372036854775808\n
+ok-hex-fits	parse	ok	-	a: 0xFFFFFFFFFFFFFFFF\n
+ok-empty	parse	ok	-	
+ok-flow-closer-indented	parse	ok	-	a: [1,\n  2]\n
+unclosed-double	parse	Syntax:UnterminatedQuoted	1:4	a: "abc\n
+unclosed-single	parse	Syntax:UnterminatedQuoted	1:4	a: 'abc\n
+unclosed-double-eof	parse	Syntax:UnterminatedQuoted	1:1	"abc
+unclosed-flow-seq	parse	Syntax:UnterminatedFlow	1:4	a: [1, 2\n
+unclosed-flow-map	parse	Syntax:UnterminatedFlow	1:4	a: {x: 1\n
+unclosed-flow-nested	parse	Syntax:UnterminatedFlow	1:1	[[1, 2]\n
+mismatched-seq-map	parse	Syntax:MismatchedBracket	1:6	[1, 2}\n
+mismatched-map-seq	parse	Syntax:MismatchedBracket	1:6	{a: 1]\n
+stray-close-seq	parse	Syntax:UnexpectedToken	1:4	a: ]\n
+stray-close-map	parse	Syntax:UnexpectedToken	1:4	a: }\n
+flow-closer-at-column-1	parse	Syntax:BadIndentation	2:1	a: [1,\n2]\n
+escape-q	parse	Syntax:InvalidEscape	1:5	a: "\\q"\n
+escape-short-x	parse	Syntax:InvalidEscape	1:5	a: "\\x4"\n
+escape-short-u	parse	Syntax:InvalidEscape	1:5	a: "\\u12"\n
+escape-short-big-u	parse	Syntax:InvalidEscape	1:5	a: "\\U0001F60"\n
+escape-lone-high-surrogate	parse	Syntax:InvalidEscape	1:5	a: "\\uD800"\n
+escape-lone-low-surrogate	parse	Syntax:InvalidEscape	1:5	a: "\\uDC00"\n
+escape-out-of-range	parse	Syntax:InvalidEscape	1:5	a: "\\U00110000"\n
+escape-non-hex	parse	Syntax:InvalidEscape	1:5	a: "\\xZZ"\n
+escape-in-single-is-literal	parse	ok	-	a: '\\q'\n
+escape-valid-set	parse	ok	-	a: "\\0\\a\\b\\t\\n\\v\\f\\r\\e\\ \\"\\/\\\\\\N\\_\\L\\P\\x41\\u0041\\U00000041"\n
+tab-indent-mapping	parse	Syntax:TabIndentation	2:1	a:\n\tb: 1\n
+tab-indent-sequence	parse	Syntax:TabIndentation	2:1	a:\n\t- b\n
+tab-indent-after-space	parse	Syntax:TabIndentation	2:3	a:\n  \tb: 1\n
+directive-yaml-no-version	parse	Syntax:InvalidDirective	1:1	%YAML\n---\na\n
+directive-yaml-bad-version	parse	Syntax:InvalidDirective	1:7	%YAML 1.x\n---\na\n
+directive-yaml-extra-arg	parse	Syntax:InvalidDirective	1:11	%YAML 1.2 extra\n---\na\n
+directive-tag-short	parse	Syntax:InvalidDirective	1:1	%TAG !e!\n---\na\n
+directive-yaml-duplicate	parse	Syntax:DuplicateDirective	2:1	%YAML 1.2\n%YAML 1.2\n---\na\n
+directive-yaml-major-2	parse	Syntax:UnsupportedVersion	1:1	%YAML 2.0\n---\na\n
+directive-yaml-1-1-accepted	parse	ok	-	%YAML 1.1\n---\na\n
+directive-yaml-1-9-accepted	parse	ok	-	%YAML 1.9\n---\na\n
+directive-unknown-reserved	parse	ok	-	%FOO bar\n---\na\n
+directive-without-document	parse	Syntax:UnexpectedToken	2:1	%YAML 1.2\n
+tag-handle-undefined	parse	Syntax:UndefinedTagHandle	1:1	!e!foo a\n
+tag-handle-scoped-to-document	parse	Syntax:UndefinedTagHandle	5:1	%TAG !e! tag:x,2000:\n---\n!e!a b\n---\n!e!a c\n
+tag-verbatim-empty	parse	Syntax:InvalidTag	1:3	!<> a\n
+tag-bad-percent	parse	Syntax:InvalidTag	1:3	!a%zz b\n
+tag-verbatim-unclosed	parse	Syntax:InvalidTag	1:8	!<tag:x a\n
+anchor-on-alias	parse	Syntax:PropertiesOnAlias	2:7	a: &x 1\nb: &y *x\n
+tag-on-alias	parse	Syntax:PropertiesOnAlias	2:10	a: &x 1\nb: !!str *x\n
+anchor-empty-name	parse	Syntax:InvalidAnchorName	1:4	a: & x\n
+alias-empty-name	parse	Syntax:InvalidAnchorName	1:4	a: * x\n
+alias-undefined	parse	Semantic:UnknownAlias	1:4	a: *x\n
+alias-before-anchor	parse	Semantic:UnknownAlias	1:4	a: *x\nb: &x 1\n
+alias-recursive-seq	parse	Semantic:RecursiveAlias	1:5	&a [*a]\n
+alias-recursive-map	parse	Semantic:RecursiveAlias	1:8	&a {k: *a}\n
+alias-redefined-anchor-ok	parse	ok	-	a: &x 1\nb: &x 2\nc: *x\n
+control-nul	parse	Syntax:ControlCharacter	1:4	a: \x00\n
+control-soh	parse	Syntax:ControlCharacter	1:4	a: \x01\n
+control-del-in-quoted	parse	Syntax:ControlCharacter	1:5	a: "\x07"\n
+bom-after-content	parse	Syntax:MisplacedByteOrderMark	2:1	a: 1\n\u{feff}b: 2\n
+bom-inside-scalar	parse	Syntax:MisplacedByteOrderMark	1:5	a: x\u{feff}y\n
+bom-twice	parse	Syntax:MisplacedByteOrderMark	1:1	\u{feff}\u{feff}a: 1\n
+bom-per-document-ok	parse	ok	-	a: 1\n...\n\u{feff}b: 2\n
+bytes-invalid-utf8	bytes	Encoding:InvalidUtf8	-	a: \xc3\x28\n
+bytes-truncated-utf8	bytes	Encoding:InvalidUtf8	-	a: \xe2\x82
+bytes-overlong	bytes	Encoding:InvalidUtf8	-	a: \xc0\xaf\n
+bytes-utf16-le-bom	bytes	Encoding:Utf16	-	\xff\xfea\x00:\x00
+bytes-utf16-be-bom	bytes	Encoding:Utf16	-	\xfe\xff\x00a\x00:
+bytes-utf32-le-bom	bytes	Encoding:Utf32	-	\xff\xfe\x00\x00a\x00\x00\x00
+bytes-utf32-be-bom	bytes	Encoding:Utf32	-	\x00\x00\xfe\xff\x00\x00\x00a
+bytes-utf8-bom-ok	bytes	ok	-	\xef\xbb\xbfa: 1\n
+block-scalar-indent-0	parse	Syntax:InvalidBlockScalarHeader	1:5	a: |0\n x\n
+block-scalar-indent-10	parse	Syntax:InvalidBlockScalarHeader	1:6	a: |10\n x\n
+block-scalar-two-chomps	parse	Syntax:InvalidBlockScalarHeader	1:6	a: |+-\n x\n
+block-scalar-two-indents	parse	Syntax:InvalidBlockScalarHeader	1:6	a: |12\n x\n
+block-scalar-junk-after-header	parse	Syntax:InvalidBlockScalarHeader	1:6	a: | x\n y\n
+block-scalar-leading-blank-more-indented	parse	Syntax:InvalidBlockScalarIndent	2:1	a: |\n   \n y\n
+block-scalar-indent-1-9-ok	parse	ok	-	a: |9\n         x\n
+implicit-key-multiline-plain	parse	Syntax:ImplicitKeyMultiline	1:1	a\nb: 1\n
+implicit-key-multiline-quoted	parse	Syntax:ImplicitKeyMultiline	1:1	"a\nb": 1\n
+implicit-key-multiline-flow	parse	Syntax:UnexpectedToken	2:3	[a,\nb]: 1\n
+plain-scalar-where-key-expected	parse	Syntax:UnexpectedToken	2:1	a: 1\nb\n
+bad-indentation-dedent	parse	Syntax:UnexpectedToken	3:2	a:\n  b: 1\n c: 2\n
+ok-plain-continuation-looks-like-a-sequence	parse	ok	-	- a\n - b\n
+content-after-scalar	parse	Syntax:TrailingContent	1:5	"a" "b"\n
+content-after-flow	parse	Syntax:TrailingContent	1:5	[a] b\n
+plain-colon-in-value	parse	Syntax:UnexpectedToken	1:5	a: b: c\n
+document-marker-in-double	parse	Syntax:DocumentMarkerInScalar	2:1	a: "x\n---\ny"\n
+document-marker-in-single	parse	Syntax:DocumentMarkerInScalar	2:1	a: 'x\n...\ny'\n
+reserved-at	parse	Syntax:ReservedIndicator	1:4	a: @x\n
+reserved-backtick	parse	Syntax:ReservedIndicator	1:4	a: `x\n
+sequence-in-mapping-line	parse	Syntax:UnexpectedToken	1:4	a: - b\n
+duplicate-key-default	parse	Semantic:DuplicateKey	2:1	a: 1\na: 2\n
+duplicate-key-flow	parse	Semantic:DuplicateKey	1:8	{a: 1, a: 2}\n
+duplicate-key-nested	parse	Semantic:DuplicateKey	4:3	x:\n  a: 1\n  b: 2\n  a: 3\n
+duplicate-key-quoted-vs-plain	parse	Semantic:DuplicateKey	2:1	a: 1\n"a": 2\n
+duplicate-key-after-merge	parse	ok	-	b: &b {k: 1}\na:\n  <<: *b\n  k: 2\n
+duplicate-key-lastwins	lastwins	ok	-	a: 1\na: 2\n
+duplicate-key-flow-lastwins	lastwins	ok	-	{a: 1, a: 2}\n
+duplicate-key-distinct-types-ok	parse	ok	-	1: a\n"1": b\n
+integer-above-u64	parse	Semantic:IntegerOutOfRange	1:4	a: 18446744073709551616\n
+integer-below-i64	parse	Semantic:IntegerOutOfRange	1:4	a: -9223372036854775809\n
+integer-hex-too-long	parse	Semantic:IntegerOutOfRange	1:4	a: 0x1FFFFFFFFFFFFFFFF\n
+integer-octal-too-long	parse	Semantic:IntegerOutOfRange	1:4	a: 0o2000000000000000000000\n
+integer-explicit-tag-overflow	parse	Semantic:IntegerOutOfRange	1:10	a: !!int 99999999999999999999\n
+integer-in-flow-overflow	parse	Semantic:IntegerOutOfRange	1:5	[1, 99999999999999999999]\n
+integer-overflow-as-key	parse	Semantic:IntegerOutOfRange	1:1	99999999999999999999: a\n
+integer-overflow-quoted-ok	parse	ok	-	a: "99999999999999999999"\n
+tag-mismatch-int	parse	Semantic:TagMismatch	1:10	a: !!int abc\n
+tag-mismatch-bool	parse	Semantic:TagMismatch	1:11	a: !!bool maybe\n
+tag-mismatch-null	parse	Semantic:TagMismatch	1:11	a: !!null x\n
+tag-mismatch-map-on-seq	parse	Semantic:TagMismatch	1:10	a: !!map [b]\n
+tag-mismatch-seq-on-scalar	parse	Semantic:TagMismatch	1:10	a: !!seq b\n
+merge-scalar	parse	Semantic:BadMerge	2:3	a:\n  <<: 1\n
+merge-seq-with-scalar	parse	Semantic:BadMerge	3:3	b: &b {k: 1}\na:\n  <<: [*b, 2]\n
+merge-quoted-key-is-plain-ok	parse	ok	-	a:\n  "<<": 1\n
+one-document-two	one	Semantic:ExpectedOneDocument	2:1	a\n---\nb\n
+one-document-none	one	Semantic:ExpectedOneDocument	2:1	# only a comment\n
+one-document-empty	one	Semantic:ExpectedOneDocument	1:1	
+one-document-ok	one	ok	-	a: 1\n

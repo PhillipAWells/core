@@ -1,0 +1,16 @@
+[
+  {
+    "rules": [
+      {
+        "if": "$CI_COMMIT_BRANCH"
+      }
+    ],
+    "script": [
+      "cargo test --workspace --all-features\n",
+      "cargo clippy --all-targets",
+      "a\nb\n",
+      "literal\nkept\n",
+      "plain"
+    ]
+  }
+]

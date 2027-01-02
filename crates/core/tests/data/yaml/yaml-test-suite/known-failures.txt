@@ -1,0 +1,3 @@
+# Cases that do not yet pass the conformance harness: id<TAB>reason<TAB>follow-up.
+# reason: <cluster>: <detail>; follow-up: R-<cluster> (the remediation item of the cluster).
+# Ratchet (tests/suite_events.rs): a listed case that passes fails the test and so does a failing case that is not listed.

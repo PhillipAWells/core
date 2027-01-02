@@ -1,0 +1,16 @@
+# !reference as a sequence item, with paths of 2 and 3 elements.
+.setup:
+  script:
+    - echo setup
+    - echo more
+
+.vars:
+  variables:
+    KEY: value
+
+build:
+  script:
+    - !reference [.setup, script]
+    - cargo build
+    - !reference [.vars, variables, KEY]
+    - !reference [ .setup , script ]

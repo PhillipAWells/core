@@ -1,0 +1,10 @@
+# leading comment
+a: 1
+---
+- b
+- c
+--- 
+d: |
+  text
+---
+e

@@ -1,0 +1,13 @@
+rules:
+  - if: '$CI_COMMIT_BRANCH == "dev"'
+    when: always
+  - if: "$CI_COMMIT_BRANCH == 'main'"
+  - if: '$CI_COMMIT_MESSAGE =~ /it''s/'
+    when: manual
+  - if: $CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_TAG =~ /^v\d+$/
+  - when: never
+single: 'it''s a ''quoted'' value'
+double: "say \"hi\" and \\ and \t tab and \u00e9 and \x41 and \/"
+single_with_backslash: 'C:\tools\bin'
+empty_single: ''
+empty_double: ""

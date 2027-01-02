@@ -1,0 +1,12 @@
+# !reference as a mapping value, alone and next to plain entries.
+.defaults:
+  image: rust:1.99.1
+  tags: [linux]
+  variables:
+    GIT_DEPTH: 0
+
+job:
+  image: !reference [.defaults, image]
+  tags: !reference [.defaults, tags]
+  variables: !reference [.defaults, variables]
+  stage: test

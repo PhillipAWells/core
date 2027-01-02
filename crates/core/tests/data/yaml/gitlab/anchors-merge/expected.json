@@ -1,0 +1,60 @@
+[
+  {
+    "base": {
+      "image": "rust:1.99.1",
+      "retry": 2,
+      "tags": [
+        "linux"
+      ]
+    },
+    "other": {
+      "image": "alpine",
+      "timeout": "5m",
+      "interval": 10
+    },
+    "single": {
+      "stage": "test",
+      "image": "rust:1.99.1",
+      "retry": 2,
+      "tags": [
+        "linux"
+      ]
+    },
+    "override": {
+      "image": "debian",
+      "retry": 2,
+      "tags": [
+        "linux"
+      ]
+    },
+    "list": {
+      "extra": true,
+      "image": "rust:1.99.1",
+      "retry": 2,
+      "tags": [
+        "linux"
+      ],
+      "timeout": "5m",
+      "interval": 10
+    },
+    "list_override": {
+      "retry": 3,
+      "image": "alpine",
+      "timeout": "5m",
+      "interval": 10,
+      "tags": [
+        "linux"
+      ]
+    },
+    "inline": [
+      "echo one",
+      "echo two"
+    ],
+    "alias_seq": [
+      "echo one",
+      "echo two"
+    ],
+    "scalar_anchor": 42,
+    "scalar_alias": 42
+  }
+]

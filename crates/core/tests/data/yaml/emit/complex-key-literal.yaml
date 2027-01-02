@@ -1,0 +1,7 @@
+? - |-
+    one
+    two
+  - k: |
+      three
+    "four\nfive": 5
+: 6

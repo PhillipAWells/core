@@ -1,0 +1,26 @@
+job:
+  script:
+    - |
+      # a comment line inside the block is content
+      echo "key: value"
+      echo "$VAR and ${OTHER:-x}"
+      if [ -n "$X" ]; then
+        echo "indented # not a comment"
+      fi
+    - >-
+      first part
+      second part: with colon
+
+      new paragraph $VAR
+    - |-
+      no trailing newline
+    - |+
+      keep trailing
+
+    - >
+      folded clip
+      here
+    - echo after # trailing comment
+  after_script: |
+    last: block
+    # still content

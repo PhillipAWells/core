@@ -1,0 +1,31 @@
+# yaml: parser, block collections
+
+Fragment of `SPEC.md` (requirements `R167` to `R179`, the block part of the parser; the core part, R150 to R166, is `spec-parser.md`, the flow part, R230 to R239, is `spec-parser-flow.md`). Source: `src/yaml/parser/block.rs`. Tests: the unit tests in `src/yaml/parser/block.rs`.
+
+## Driver
+
+- **R167** `Parser::parse_block_collection` parses the block collection that starts at the next token (`BlockSequenceStart` or `BlockMappingStart`, announced by `parse_node_head`), with its properties already in the tree, up to and including the `BlockEnd` of the outermost collection. It consumes the scanner's structure tokens: `BlockEntry` (`-`), `Key` (`?`), `ImplicitKey`, `Value` (`:`) and `BlockEnd`. The synthesised tokens leave no token in the tree (R152).
+- **R168** Nesting is iterative: one frame per open collection on an explicit stack, each frame with the kind (sequence, indentless sequence, mapping) and a phase (between entries, explicit key complete, entry or item complete). The parser's call stack does not grow with the depth of the input. Depth is limited by the scanner (open block and flow collections) and by the tree builder (collection nodes, indentless sequences included): exceeding `Limits::max_depth` is `Limit(Depth)`. Flow collections met inside a block collection (as an item, key or value) are handed to `parse_flow_collection` at their opening bracket and are complete when it returns.
+
+## Sequences
+
+- **R169** A block sequence is a `BlockSequence` node of `Item` nodes. An `Item` holds the `BlockEntry` token, the trivia after it and the item's node (`Properties` in front of it when it has properties). An item with nothing after the `-` has an empty scalar node (R158). The sequence ends at its `BlockEnd`; any token other than `-` or `BlockEnd` between items is `UnexpectedToken` at that token.
+- **R170** An indentless sequence is a sequence at the column of its mapping key: the value of an implicit or explicit `:` and the key of an explicit `?` may start with `-` where the scanner opened no collection. It is a `BlockSequence` node like any other, starting at its first `-`, and ends at the first token that is not `-` (it has no `BlockEnd`; the end token that follows belongs to the enclosing mapping). Properties in front of it (`a: !!seq`) are in the tree before it. An item of a block sequence that is not indentless never starts an indentless sequence. A `-` where a mapping entry is expected (`a: b` followed by `- c`) is `UnexpectedToken`.
+
+## Mappings
+
+- **R171** A block mapping is a `BlockMapping` node of `Entry` nodes. The children of an `Entry`, in order and with the trivia between them: an optional `KeyIndicator` (`?`, explicit entries), the key part, an optional `ValueIndicator` (`:`), the value part. Each part is a node, preceded by its `Properties` node when it has properties. Every entry has a key node and a value node: an absent one is an empty scalar node (R158), so a consumer reads the key as the first node and the value as the first node after the `ValueIndicator`, or the last node when the entry has none.
+- **R172** An implicit entry (`key: value`) starts at the scanner's `ImplicitKey`. The key is an alias, a scalar, a flow collection or properties alone (an empty node), on one line; the `ValueIndicator` is required and its absence is `MissingValue`. A block collection cannot be an implicit key.
+- **R173** An explicit entry starts at `?`. The key is any node: a scalar, an alias, a flow collection, a block sequence or mapping (a complex key, compact as in `? - a` or `? a: b`), an indentless sequence, or empty. The entry continues with `:` and the value, or ends without them: an explicit key with no `:` has an empty value node placed after the key.
+- **R174** A `:` where an entry starts (`: value`, after any entry) is an entry with an empty key node placed at the `:`. This is the only way to write an empty implicit key.
+- **R175** A value is any node: a scalar of any style (a block scalar's tokens as R157), an alias, a flow collection, a block sequence or mapping on a later line (or compact after `?` and `-`), an indentless sequence, or an empty node. A value that is a block collection cannot start on the line of its key (`a: - b`, `a: b: c`): the scanner rejects it as `UnexpectedToken`. A token other than `?`, `:`, an implicit key or `BlockEnd` where an entry is expected is `UnexpectedToken`.
+
+## Trivia and spans
+
+- **R176** Trivia follows R155. Between the items or entries of a collection it belongs to the collection; before the first one it belongs to the parent of the collection; after the last one it belongs to the parent of the collection (`BlockEnd` closes the collection before the trivia is appended); inside an entry it sits between the parts it separates. A collection node spans from its first item or entry to its last, so it never starts or ends with trivia and an `Item` or `Entry` ends at the last token of its node. An empty node is placed at the end of the previous token, before the held-back trivia, so an entry such as `a: # c` ends at the `:`.
+- **R177** Properties of a block collection (`&m` and `!!map` on the line before) are a `Properties` node in front of the collection node, as R156. Properties on the same line as an implicit key belong to the key, not to the mapping. A block collection may not start on the line of the `---` that opens its document (R163).
+- **R178** Identity (I1) holds for every accepted input: the tree verifies and the token texts concatenate to the input, with CR, LF and CRLF line breaks, tabs as separation, comments, blank lines and a leading byte order mark.
+
+## Conformance of the tree
+
+- **R179** For every vendored valid case whose `test.event` has no flow collection and that the parser accepts, the number of `BlockMapping`, `BlockSequence`, `Alias`, scalar (empty ones included) and `Document` nodes equals the number of `+MAP`, `+SEQ`, `=ALI`, `=VAL` and `+DOC` events; a unit test checks it over all of them. Every vendored input, valid or not, is parsed without a panic and, when accepted, verifies. The count comparison judges only the cases the parser accepts. Whether every suite case is accepted or rejected is judged by the conformance harness (`tests/yaml_suite_events.rs`, `spec-events.md`).
